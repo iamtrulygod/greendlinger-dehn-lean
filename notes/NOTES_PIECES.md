@@ -58,3 +58,37 @@ Helpers: `sideRel k`, `sideStem k` (relator / conjugator word of balloon k), `be
   a balloon k with i < k < j (noncrossing), then `sub` = factors between minus b_k and the null premise by telescoping the two
   null intervals; then induct on path length (or handle general positions via the diagram argument).
 * Wire `import SmallCancellation.PairFoldPieces` into `SmallCancellation.lean`.
+
+---
+# PairFoldHairs (stem-hair case), 30 Nov 2026 -- DONE: `seed.NoMirrorSharedEdges` is proved for every seed
+
+File: `SmallCancellation/PairFoldHairs.lean` (1217 lines, imports `PairFoldPieces`); compiles with
+`compile_sc.py --only=SmallCancellation.PairFoldHairs`: 0 errors, 0 warnings, no sorry/axiom/native_decide,
+axioms = propext, Classical.choice, Quot.sound. No existing file edited; `SmallCancellation.lean` still needs
+`import SmallCancellation.PairFoldHairs`.
+
+Main statements:
+* `MinimalAreaRelatorBoundarySeed.noMirrorSharedEdges (seed) : seed.NoMirrorSharedEdges`  (no extra hypothesis).
+* `false_of_mirror_shared_edge (hshare : PairFoldFaceSidesShareEdge A B) (hne : A.1 ≠ B.1)
+   (hmirror : rotFrom (sideRel A.1) A.2 = mirrorFrom (sideRel B.1) B.2) : False`  (distinct balloons; `_lt` version for A.1 < B.1).
+* `not_mirror_of_reduced (hL : IsReduced L) (a b < |L|) : rotFrom L a ≠ mirrorFrom L b`  (same balloon; true for ANY reduced word).
+* `FreeReductionShape.prodRange_eq_survivors`  (positional substitution along a free reduction), `prodRange`, `blockProds`,
+  `hairVal`, `edgeClass_eq_of_cancellationPair`, `edgeClass_eq_of_stemMate`, `survivor_not_sharedEdge`, `side_eq_of_edgeClass_eq`,
+  `mirror_parts`, `list_erase_two`.
+
+Proof (uniform, no case analysis on hair shapes): see the substitution argument below.  The block product of balloon k after
+substitution is S_k * R_k * S_k^-1 (stem copies stay inverse because both copies of a stem letter lie over the same folded edge);
+R_k = relator for k not in {A.1,B.1} (only the two relator sides of the shared pair lie over the class: `pairFoldFaceSidesShareEdge_unique`);
+R_A.1 = mk A * rho^-1 * mk rhoA = 1 and R_B.1 = mk B1 * rho * mk B2 = 1 (mirror: rho = (mk B1)^-1 (mk B2)^-1).  No surviving
+boundary letter lies over the class (fiber card = 2), so the total product is still w.  Hence w = product of n-2 relator conjugates
+(`list_erase_two` removes the two trivial blocks), contradicting `area_minimal`.
+
+Same-balloon case: `NoMirrorSharedEdges` is TRUE as stated (no correction needed).  Two sides of one balloon (a<b, relator A x M y B) can only
+mirror if M = invRev M, hence M = [] by torsion-freeness of the free group (`sq_eq_one`), hence x y adjacent inverse letters: impossible in a
+reduced word.  Does not even need cyclic reduction.
+
+Substitution argument (as found): Comp = positions over the edge class of side A; t = letter at a; rho := value of
+rel_i.drop (a+1) ++ rel_i.take a.  e'(p) = rho^-1 if p in Comp and W[p] = t, rho if p in Comp and W[p] != t, else mk [W[p]].
+(1) every cancellation pair has e' x * e' y = 1, survivors unchanged => prod e' = w by induction on the FreeReductionShape;
+(2) regroup by balloons.  This subsumes the old chain algebra (N = t^-1 V t, b_i M b_j = A1 V rho^-1 A2^-1) and works for hairs outside
+(i,j), the stems of i or j, repeated balloons.  Sanity check: (u t)(t^-1 r_k t)(t^-1 u^-1) gives u r_k u^-1.
