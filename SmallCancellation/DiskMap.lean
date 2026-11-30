@@ -281,7 +281,7 @@ noncomputable def FaceClassification.curvatureFace (C : D.FaceClassification) (f
     rw [D.faceCornerList_arcCount]
     exact C.shell_sides f i h
   shell_exteriorCorners := by
-    intro i h
+    intro i _ h
     exact C.shell_exteriorCorners f i h
 
 noncomputable def FaceClassification.to_diskCurvatureAccounting

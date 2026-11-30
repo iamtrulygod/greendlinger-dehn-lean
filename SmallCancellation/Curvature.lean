@@ -167,9 +167,9 @@ structure CurvatureFace where
   external_weight : kind = .external → 2 ≤ FaceCorner.weight corners
   /-- A shell has one exposed arc and `i` internal arcs. -/
   shell_sides : ∀ i, kind = .shell i → FaceCorner.arcCount corners = i + 1
-  /-- The two ends of the exposed arc are exterior corners; the face may touch the boundary
-  at further vertices. -/
-  shell_exteriorCorners : ∀ i, kind = .shell i → 2 ≤ FaceCorner.exteriorCount corners
+  /-- A large shell (`4 ≤ i`) has at least two exterior corners: the two ends of its exposed
+  arc. (A shell with a single arc, such as a polygon attached at one vertex, has only one.) -/
+  shell_exteriorCorners : ∀ i, 4 ≤ i → kind = .shell i → 2 ≤ FaceCorner.exteriorCount corners
 
 /-- All corners of the face, flat ones included (the number of edge sides). -/
 def CurvatureFace.sides (f : CurvatureFace) : Nat := f.corners.length
@@ -356,7 +356,7 @@ theorem CurvatureFace.curvature_nonpos_of_not_smallShell (f : CurvatureFace)
         have hiLt : i < 4 := not_le.mp h
         exact ⟨i, hk, Nat.le_of_lt_succ (by simpa using hiLt)⟩
       have hsides : f.arcs = i + 1 := f.shell_sides i hk
-      have hcorners : 2 ≤ f.exteriorCorners := f.shell_exteriorCorners i hk
+      have hcorners : 2 ≤ f.exteriorCorners := f.shell_exteriorCorners i hlarge hk
       have hiQ : (4 : ℚ) ≤ (i : ℚ) := by exact_mod_cast hlarge
       have hcQ : (2 : ℚ) ≤ (f.exteriorCorners : ℚ) := by exact_mod_cast hcorners
       rw [hsides] at hbound

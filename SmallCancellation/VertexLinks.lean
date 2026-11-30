@@ -6,143 +6,37 @@ import Mathlib.Tactic.FieldSimp
 
 namespace GreendlingerDehn
 
-/-- The three local link shapes in a planar van Kampen map after arc
-reduction: a circle at an interior vertex, one interval at an ordinary
-boundary vertex, or a disconnected union of intervals and circles at a
-semi-exterior vertex. -/
-inductive VertexLinkKind where
-  | circle
-  | interval
-  | disconnected
-  deriving DecidableEq
-
-/-- Numerical data for a finite vertex link. `darts` counts edge germs and
-`corners` counts incident relator-face corners. A circle has equal counts, an
-interval has one more dart, and a disconnected link has Euler characteristic
-at least two. -/
+/-- Numerical data for a finite vertex link. `darts` counts edge germs and `corners` counts
+incident relator-face corners; `datum i` is the corner datum (flat, interior or exterior, with its
+angle) assigned to the `i`-th corner. The only requirement is the local angle inequality
+`2 ≤ Σ angles + (darts - corners)`: the Euler defect `darts - corners` of the link counts its path
+components, and every vertex contributes at least `2` to the Gauss--Bonnet count. -/
 structure VertexLinkProfile where
-  kind : VertexLinkKind
   corners : Nat
   darts : Nat
-  circle_darts : kind = .circle → darts = corners
-  circle_min_corners : kind = .circle → 2 ≤ corners
-  interval_darts : kind = .interval → darts = corners + 1
-  interval_min_corners : kind = .interval → 1 ≤ corners
-  disconnected_euler : kind = .disconnected → corners + 2 ≤ darts
+  datum : Fin corners → FaceCorner
+  corners_le_darts : corners ≤ darts
+  angle_ineq : (2 : ℚ) ≤ (∑ i : Fin corners, (datum i).angle) + ((darts - corners : Nat) : ℚ)
 
 namespace VertexLinkProfile
 
 /-- The Euler characteristic of the link, encoded as `darts - corners`. -/
 def eulerDefect (p : VertexLinkProfile) : Nat := p.darts - p.corners
 
-theorem corners_le_darts (p : VertexLinkProfile) : p.corners ≤ p.darts := by
-  cases hk : p.kind with
-  | circle => have h := p.circle_darts hk; omega
-  | interval => have h := p.interval_darts hk; omega
-  | disconnected => have h := p.disconnected_euler hk; omega
+/-- The angle assigned to a corner at this vertex. -/
+def cornerAngle (p : VertexLinkProfile) (i : Fin p.corners) : ℚ := (p.datum i).angle
 
-/-- The angle assigned to a corner at this vertex. Semi-exterior corners are
-assigned angle zero, which is below both local caps and gives a nonpositive
-vertex contribution. -/
-def cornerAngle (p : VertexLinkProfile) (_i : Fin p.corners) : ℚ :=
-  match p.kind with
-  | .circle => 2 / (p.corners : ℚ)
-  | .interval => 1 / (p.corners : ℚ)
-  | .disconnected => 0
-
-/-- The total prescribed angle around one link. -/
-def angleSum (p : VertexLinkProfile) : ℚ :=
-  match p.kind with
-  | .circle => 2
-  | .interval => 1
-  | .disconnected => 0
-
-/-- Package a link corner with the corresponding local angle cap used by the
-face curvature argument. -/
-def cornerDatum (p : VertexLinkProfile) (_i : Fin p.corners) : FaceCorner :=
-  if h : p.kind = .circle then
-    if h2 : p.corners = 2 then .flat else
-    .interior (2 / (p.corners : ℚ)) (by
-      have hcount := p.circle_min_corners h
-      have hpos : (0 : ℚ) < (p.corners : ℚ) := by
-        exact_mod_cast (show 0 < p.corners by omega)
-      have hcountQ : (3 : ℚ) ≤ (p.corners : ℚ) := by
-        exact_mod_cast (show 3 ≤ p.corners by omega)
-      rw [div_le_iff₀ hpos]
-      nlinarith [hcountQ])
-  else if h : p.kind = .interval then
-    if h1 : p.corners = 1 then .flat else
-    .exterior (1 / (p.corners : ℚ)) (by
-      have hcount := p.interval_min_corners h
-      have hpos : (0 : ℚ) < (p.corners : ℚ) := by
-        exact_mod_cast (show 0 < p.corners by omega)
-      have hcountQ : (2 : ℚ) ≤ (p.corners : ℚ) := by
-        exact_mod_cast (show 2 ≤ p.corners by omega)
-      rw [div_le_iff₀ hpos]
-      nlinarith [hcountQ])
-  else .exterior 0 (by norm_num)
+/-- The datum (flat, interior or exterior corner) of the `i`-th corner. -/
+def cornerDatum (p : VertexLinkProfile) (i : Fin p.corners) : FaceCorner := p.datum i
 
 @[simp]
 theorem cornerDatum_angle (p : VertexLinkProfile) (i : Fin p.corners) :
-    (p.cornerDatum i).angle = p.cornerAngle i := by
-  cases hk : p.kind with
-  | circle =>
-      by_cases h2 : p.corners = 2
-      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h2]
-      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h2]
-  | interval =>
-      by_cases h1 : p.corners = 1
-      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h1]
-      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h1]
-  | disconnected => simp [cornerDatum, cornerAngle, FaceCorner.angle, hk]
+    (p.cornerDatum i).angle = p.cornerAngle i := rfl
 
-/-- The angles around one vertex sum to 2 on a circle link, 1 on an interval
-link, and 0 on a disconnected link. -/
-theorem sum_cornerAngle (p : VertexLinkProfile) :
-    (∑ i : Fin p.corners, p.cornerAngle i) = p.angleSum := by
-  cases hk : p.kind with
-  | circle =>
-      have hcount := p.circle_min_corners hk
-      have hpos : (p.corners : ℚ) ≠ 0 := by
-        exact_mod_cast (ne_of_gt (show 0 < p.corners by omega))
-      simp only [cornerAngle, hk, angleSum, Finset.sum_const, Finset.card_fin,
-        nsmul_eq_mul]
-      field_simp
-  | interval =>
-      have hcount := p.interval_min_corners hk
-      have hpos : (p.corners : ℚ) ≠ 0 := by
-        exact_mod_cast (ne_of_gt (show 0 < p.corners by omega))
-      simp only [cornerAngle, hk, angleSum, Finset.sum_const, Finset.card_fin,
-        nsmul_eq_mul]
-      field_simp
-  | disconnected => simp [cornerAngle, angleSum, hk]
-
-/-- The angle sum plus link Euler characteristic is at least 2 at every
-vertex. Disconnected links satisfy the inequality because their Euler
-characteristic is at least 2. -/
+/-- The angle sum plus link Euler characteristic is at least 2 at every vertex. -/
 theorem sum_cornerAngle_add_eulerDefect_ge_two (p : VertexLinkProfile) :
-    (2 : ℚ) ≤ (∑ i : Fin p.corners, p.cornerAngle i) + p.eulerDefect := by
-  cases hk : p.kind with
-  | circle =>
-      have hdarts := p.circle_darts hk
-      have hdefect : p.eulerDefect = 0 := by
-        simp [eulerDefect, hdarts]
-      rw [p.sum_cornerAngle, hdefect]
-      simp [angleSum, hk]
-  | interval =>
-      have hdarts := p.interval_darts hk
-      have hdefect : p.eulerDefect = 1 := by
-        simp [eulerDefect, hdarts]
-      rw [p.sum_cornerAngle, hdefect]
-      norm_num [angleSum, hk]
-  | disconnected =>
-      have h := p.disconnected_euler hk
-      have hdefect : 2 ≤ p.eulerDefect := by
-        dsimp [eulerDefect]
-        omega
-      rw [p.sum_cornerAngle]
-      simp [angleSum, hk]
-      exact_mod_cast hdefect
+    (2 : ℚ) ≤ (∑ i : Fin p.corners, p.cornerAngle i) + p.eulerDefect :=
+  p.angle_ineq
 
 end VertexLinkProfile
 

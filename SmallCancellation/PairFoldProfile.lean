@@ -326,73 +326,7 @@ theorem MinimalAreaRelatorBoundarySeed.pairFoldVertexLinkDart_two_le
 
 end Seed
 
-/-! ### The profile from the counts -/
-
-namespace VertexLinkProfile
-
-/-- The link kind chosen from the Euler defect `darts - corners`: defect `0` is a circle,
-defect `1` an interval, and anything larger is disconnected. -/
-def kindOfCounts (corners darts : Nat) : VertexLinkKind :=
-  if darts - corners = 0 then .circle
-  else if darts - corners = 1 then .interval else .disconnected
-
-theorem kindOfCounts_eq_circle_iff (c d : Nat) :
-    kindOfCounts c d = .circle ↔ d - c = 0 := by
-  unfold kindOfCounts
-  split_ifs with h0 h1 <;> simp [h0]
-
-theorem kindOfCounts_eq_interval_iff (c d : Nat) :
-    kindOfCounts c d = .interval ↔ d - c = 1 := by
-  unfold kindOfCounts
-  split_ifs with h0 h1
-  · simp [h0]
-  · simp [h1]
-  · simp [h1]
-
-theorem kindOfCounts_eq_disconnected_iff (c d : Nat) :
-    kindOfCounts c d = .disconnected ↔ 2 ≤ d - c := by
-  unfold kindOfCounts
-  split_ifs with h0 h1
-  · simp [h0]
-  · simp [h1]
-  · exact ⟨fun _ => by omega, fun _ => rfl⟩
-
-/-- The vertex-link profile of a pair of counts, provided the two local side conditions
-hold: `corners ≤ darts`, and at least two edge ends. These give `corners ≥ 2` in the circle
-case and `corners ≥ 1` in the interval case. -/
-def ofCounts (corners darts : Nat) (hle : corners ≤ darts) (h2 : 2 ≤ darts) :
-    VertexLinkProfile where
-  kind := kindOfCounts corners darts
-  corners := corners
-  darts := darts
-  circle_darts := by
-    intro h
-    have := (kindOfCounts_eq_circle_iff corners darts).mp h
-    omega
-  circle_min_corners := by
-    intro h
-    have := (kindOfCounts_eq_circle_iff corners darts).mp h
-    omega
-  interval_darts := by
-    intro h
-    have := (kindOfCounts_eq_interval_iff corners darts).mp h
-    omega
-  interval_min_corners := by
-    intro h
-    have := (kindOfCounts_eq_interval_iff corners darts).mp h
-    omega
-  disconnected_euler := by
-    intro h
-    have := (kindOfCounts_eq_disconnected_iff corners darts).mp h
-    omega
-
-@[simp] theorem ofCounts_corners (c d : Nat) (hle : c ≤ d) (h2 : 2 ≤ d) :
-    (ofCounts c d hle h2).corners = c := rfl
-
-@[simp] theorem ofCounts_darts (c d : Nat) (hle : c ≤ d) (h2 : 2 ≤ d) :
-    (ofCounts c d hle h2).darts = d := rfl
-
-end VertexLinkProfile
+/-! ### The profile: counts, doubly exposed corners and the corner data -/
 
 section Profile
 
@@ -428,48 +362,411 @@ theorem MinimalAreaRelatorBoundarySeed.two_le_pairFoldDartCount
   unfold MinimalAreaRelatorBoundarySeed.pairFoldDartCount
   convert h
 
+/-! Corner ends and doubly exposed corners. -/
+
+/-- One of the two end germs of a corner: `true` is its source germ, `false` its mate. -/
+noncomputable def MinimalAreaRelatorBoundarySeed.cornerGerm
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (c : seed.PairFoldFaceCornerAtVertex hne v) (b : Bool) :
+    seed.PairFoldFaceGermsAtVertex hne v :=
+  if b then ⟨(c.1, false), c.2⟩
+  else seed.pairFoldFaceCornerMateAtVertex hne ⟨(c.1, false), c.2⟩
+
+/-- One of the two edge ends of a corner. -/
+noncomputable def MinimalAreaRelatorBoundarySeed.cornerEnd
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (c : seed.PairFoldFaceCornerAtVertex hne v) (b : Bool) :
+    seed.PairFoldVertexLinkDart hne v :=
+  seed.pairFoldFaceGermOutDart hne (seed.cornerGerm hne c b)
+
+/-- A corner whose two adjacent sides are both exposed (have no partner): its two edge ends
+carry no other corner, so it is a single-corner path component of the link. -/
+def MinimalAreaRelatorBoundarySeed.CornerEE
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (c : seed.PairFoldFaceCornerAtVertex hne v) : Prop :=
+  seed.pairFoldFaceSidePartner? c.1 = none ∧
+    seed.pairFoldFaceSidePartner? (seed.pairFoldFaceSidePrev c.1) = none
+
+theorem MinimalAreaRelatorBoundarySeed.cornerGerm_val
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (c : seed.PairFoldFaceCornerAtVertex hne v) :
+    (seed.cornerGerm hne c true).1 = (c.1, false) ∧
+      (seed.cornerGerm hne c false).1 = (seed.pairFoldFaceSidePrev c.1, true) := by
+  constructor
+  · simp [MinimalAreaRelatorBoundarySeed.cornerGerm]
+  · simp [MinimalAreaRelatorBoundarySeed.cornerGerm,
+      MinimalAreaRelatorBoundarySeed.pairFoldFaceCornerMateAtVertex,
+      MinimalAreaRelatorBoundarySeed.pairFoldFaceCornerMate]
+
+theorem MinimalAreaRelatorBoundarySeed.cornerGerm_inj
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    {c c' : seed.PairFoldFaceCornerAtVertex hne v} {x y : Bool}
+    (h : seed.cornerGerm hne c' y = seed.cornerGerm hne c x) : c' = c ∧ y = x := by
+  have h' := congrArg Subtype.val h
+  obtain ⟨h1, h2⟩ := seed.cornerGerm_val hne c
+  obtain ⟨h1', h2'⟩ := seed.cornerGerm_val hne c'
+  cases x <;> cases y
+  · rw [h2, h2'] at h'
+    have hs : seed.pairFoldFaceSidePrev c'.1 = seed.pairFoldFaceSidePrev c.1 :=
+      congrArg Prod.fst h'
+    have : c'.1 = c.1 := by
+      have := congrArg seed.pairFoldFaceSideNext hs
+      simpa [MinimalAreaRelatorBoundarySeed.pairFoldFaceSideNext,
+        MinimalAreaRelatorBoundarySeed.pairFoldFaceSidePrev] using this
+    exact ⟨Subtype.ext this, rfl⟩
+  · rw [h1', h2] at h'
+    exact absurd (congrArg Prod.snd h') (by simp)
+  · rw [h2', h1] at h'
+    exact absurd (congrArg Prod.snd h') (by simp)
+  · rw [h1, h1'] at h'
+    exact ⟨Subtype.ext (congrArg Prod.fst h'), rfl⟩
+
+/-- A germ whose side is exposed is the only germ over its edge end. -/
+theorem MinimalAreaRelatorBoundarySeed.exposed_germ_unique
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (g g' : seed.PairFoldFaceGermsAtVertex hne v)
+    (hg : seed.pairFoldFaceSidePartner? g.1.1 = none)
+    (h : seed.pairFoldFaceGermOutDart hne g' = seed.pairFoldFaceGermOutDart hne g) :
+    g' = g := by
+  rcases (seed.pairFoldFaceGermOutDart_eq_iff hne g' g).mp h with h1 | h1
+  · exact h1
+  · exfalso
+    have := seed.pairFoldFaceSidePartner?_of_shareEdge _ _
+      (seed.pairFoldFaceSidesShareEdge_symm h1.1)
+    rw [hg] at this
+    exact absurd this (by simp)
+
+/-- The edge ends of a doubly exposed corner belong to no other corner. -/
+theorem MinimalAreaRelatorBoundarySeed.cornerEnd_eq_of_ee
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    {c c' : seed.PairFoldFaceCornerAtVertex hne v} (hc : seed.CornerEE hne c) {x y : Bool}
+    (h : seed.cornerEnd hne c' y = seed.cornerEnd hne c x) : c' = c ∧ y = x := by
+  apply seed.cornerGerm_inj hne
+  apply seed.exposed_germ_unique hne _ _ _ h
+  obtain ⟨h1, h2⟩ := seed.cornerGerm_val hne c
+  cases x
+  · rw [h2]; exact hc.2
+  · rw [h1]; exact hc.1
+
+theorem MinimalAreaRelatorBoundarySeed.cornerEnd_ne
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex}
+    (c : seed.PairFoldFaceCornerAtVertex hne v) :
+    seed.cornerEnd hne c true ≠ seed.cornerEnd hne c false := by
+  have := seed.pairFoldFaceGermOutDart_ne_cornerMate hne (seed.cornerGerm hne c true)
+  simpa [MinimalAreaRelatorBoundarySeed.cornerEnd, MinimalAreaRelatorBoundarySeed.cornerGerm]
+    using this
+
+theorem MinimalAreaRelatorBoundarySeed.cornerEnd_true_injective
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    {v : seed.pairFoldFiniteGraph.toDartGraph.Vertex} :
+    Function.Injective (fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+      seed.cornerEnd hne c true) := by
+  intro c c' h
+  rcases (seed.pairFoldFaceGermOutDart_eq_iff hne _ _).mp h with h1 | h1
+  · exact (seed.cornerGerm_inj hne h1.symm).1.symm
+  · exact absurd rfl h1.2
+
+open Classical in
+/-- The number of doubly exposed corners at a vertex. -/
+noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldEECount
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) : Nat :=
+  (Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v => seed.CornerEE hne c).card
+
+open Classical in
+/-- **Counting at a vertex.** Each doubly exposed corner is a single-corner path component, using
+two edge ends of the vertex that no other corner uses. Hence `corners + #ee ≤ darts`, and if some
+corner is not doubly exposed, two further edge ends remain. -/
+theorem MinimalAreaRelatorBoundarySeed.ee_counting
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) :
+    seed.pairFoldCornerCount hne v + seed.pairFoldEECount hne v ≤ seed.pairFoldDartCount hne v ∧
+      seed.pairFoldEECount hne v ≤ seed.pairFoldCornerCount hne v ∧
+      (seed.pairFoldEECount hne v < seed.pairFoldCornerCount hne v →
+        2 * seed.pairFoldEECount hne v + 2 ≤ seed.pairFoldDartCount hne v) := by
+  let EE := Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+    seed.CornerEE hne c
+  let NE := Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+    ¬ seed.CornerEE hne c
+  let eeDarts : Finset (seed.PairFoldVertexLinkDart hne v) :=
+    (EE ×ˢ (Finset.univ : Finset Bool)).image fun p => seed.cornerEnd hne p.1 p.2
+  have hC : EE.card + NE.card = seed.pairFoldCornerCount hne v := by
+    have := Finset.card_filter_add_card_filter_not
+      (s := (Finset.univ : Finset (seed.PairFoldFaceCornerAtVertex hne v)))
+      (fun c => seed.CornerEE hne c)
+    rw [Finset.card_univ] at this
+    exact this
+  have hz : seed.pairFoldEECount hne v = EE.card := rfl
+  have hinj : Set.InjOn (fun p : seed.PairFoldFaceCornerAtVertex hne v × Bool =>
+      seed.cornerEnd hne p.1 p.2) ↑(EE ×ˢ (Finset.univ : Finset Bool)) := by
+    rintro ⟨c, x⟩ hp ⟨c', y⟩ hp' h
+    simp only [Finset.coe_product, Set.mem_prod, Finset.mem_coe, Finset.mem_filter,
+      Finset.mem_univ, true_and, and_true, EE] at hp hp'
+    have h' : seed.cornerEnd hne c x = seed.cornerEnd hne c' y := h
+    obtain ⟨h1, h2⟩ := seed.cornerEnd_eq_of_ee hne hp h'.symm
+    subst h1
+    subst h2
+    rfl
+  have hcardEE : eeDarts.card = 2 * EE.card := by
+    rw [Finset.card_image_of_injOn hinj, Finset.card_product, Finset.card_univ,
+      Fintype.card_bool]
+    ring
+  have hnotin : ∀ c ∈ NE, ∀ b, seed.cornerEnd hne c b ∉ eeDarts := by
+    intro c hc b hmem
+    simp only [NE, Finset.mem_filter, Finset.mem_univ, true_and] at hc
+    obtain ⟨p, hp, hpe⟩ := Finset.mem_image.mp hmem
+    simp only [EE, Finset.mem_product, Finset.mem_filter, Finset.mem_univ, true_and,
+      and_true] at hp
+    have hcp := (seed.cornerEnd_eq_of_ee hne hp hpe.symm).1
+    exact hc (hcp ▸ hp)
+  have hsd : (Finset.univ \ eeDarts).card + eeDarts.card =
+      seed.pairFoldDartCount hne v := by
+    rw [Finset.card_sdiff_add_card_eq_card (Finset.subset_univ _), Finset.card_univ]
+    rfl
+  have hle : NE.card ≤ (Finset.univ \ eeDarts).card := by
+    apply Finset.card_le_card_of_injOn (fun c => seed.cornerEnd hne c true)
+    · intro c hc
+      rw [Finset.mem_coe, Finset.mem_sdiff]
+      exact ⟨Finset.mem_univ _, hnotin c (Finset.mem_coe.mp hc) true⟩
+    · exact (seed.cornerEnd_true_injective hne).injOn
+  refine ⟨by omega, by omega, fun hlt => ?_⟩
+  have hne' : NE.Nonempty := by
+    apply Finset.card_pos.mp
+    omega
+  obtain ⟨c, hc⟩ := hne'
+  have h2 : 1 < (Finset.univ \ eeDarts).card := by
+    apply Finset.one_lt_card.mpr
+    refine ⟨seed.cornerEnd hne c true, ?_, seed.cornerEnd hne c false, ?_,
+      seed.cornerEnd_ne hne c⟩
+    · simp only [Finset.mem_sdiff, Finset.mem_univ, true_and]
+      exact hnotin c hc true
+    · simp only [Finset.mem_sdiff, Finset.mem_univ, true_and]
+      exact hnotin c hc false
+  omega
+
+/-! The numerical corner datum. -/
+
+/-- An exterior corner with the angle `a`, clamped to the cap `1/2`. -/
+def FaceCorner.clampExt (a : ℚ) : FaceCorner := .exterior (min a (1 / 2)) (min_le_right _ _)
+
+/-- An interior corner with the angle `a`, clamped to the cap `2/3`. -/
+def FaceCorner.clampInt (a : ℚ) : FaceCorner := .interior (min a (2 / 3)) (min_le_right _ _)
+
+@[simp] theorem FaceCorner.clampExt_angle (a : ℚ) : (FaceCorner.clampExt a).angle = min a (1 / 2) :=
+  rfl
+
+@[simp] theorem FaceCorner.clampInt_angle (a : ℚ) : (FaceCorner.clampInt a).angle = min a (2 / 3) :=
+  rfl
+
+/-- The corner datum at a vertex with `D` edge ends, `C` corners and `z` doubly exposed corners:
+flat at a vertex with two edge ends; interior `2/C` at a circle link (`D = C`); at a link with
+`D = C + 1` the doubly exposed corner (a path component of its own) gets angle `0` and the other
+corners share the angle `1` equally; angle `0` when `D ≥ C + 2`. -/
+noncomputable def cornerDatumOfCounts (D C z : Nat) (ee : Bool) : FaceCorner :=
+  if D = 2 then .flat
+  else if D = C then FaceCorner.clampInt (2 / (C : ℚ))
+  else if D = C + 1 then
+    (if ee then FaceCorner.clampExt 0 else FaceCorner.clampExt (1 / ((C - z : Nat) : ℚ)))
+  else FaceCorner.clampExt 0
+
+theorem cornerDatumOfCounts_eq_flat_iff (D C z : Nat) (ee : Bool) :
+    cornerDatumOfCounts D C z ee = .flat ↔ D = 2 := by
+  unfold cornerDatumOfCounts
+  split_ifs <;> simp_all [FaceCorner.clampInt, FaceCorner.clampExt]
+
+theorem cdc_two (D C z : Nat) (ee : Bool) (h : D = 2) :
+    cornerDatumOfCounts D C z ee = .flat := (cornerDatumOfCounts_eq_flat_iff D C z ee).mpr h
+
+theorem cdc_circle (D C z : Nat) (ee : Bool) (h2 : D ≠ 2) (h : D = C) :
+    cornerDatumOfCounts D C z ee = FaceCorner.clampInt (2 / (C : ℚ)) := by
+  subst h
+  simp [cornerDatumOfCounts, h2]
+
+theorem cdc_ee (D C z : Nat) (h2 : D ≠ 2) (h : D ≠ C) (h1 : D = C + 1) :
+    cornerDatumOfCounts D C z true = FaceCorner.clampExt 0 := by
+  subst h1
+  simp [cornerDatumOfCounts, h2]
+
+theorem cdc_ne (D C z : Nat) (h2 : D ≠ 2) (h : D ≠ C) (h1 : D = C + 1) :
+    cornerDatumOfCounts D C z false = FaceCorner.clampExt (1 / ((C - z : Nat) : ℚ)) := by
+  subst h1
+  simp [cornerDatumOfCounts, h2]
+
+theorem cdc_big (D C z : Nat) (ee : Bool) (h2 : D ≠ 2) (h : D ≠ C) (h1 : D ≠ C + 1) :
+    cornerDatumOfCounts D C z ee = FaceCorner.clampExt 0 := by
+  unfold cornerDatumOfCounts
+  split_ifs <;> first | rfl | (exfalso; omega)
+
+/-- The local angle inequality for the numerical corner data. -/
+theorem cornerDatumOfCounts_angle_ineq (D C z : Nat) (h1 : C ≤ D) (h2 : 2 ≤ D)
+    (h3 : C + z ≤ D) (hzC : z ≤ C) (h4 : z < C → 2 * z + 2 ≤ D) :
+    (2 : ℚ) ≤ (z : ℚ) * (cornerDatumOfCounts D C z true).angle +
+      ((C - z : Nat) : ℚ) * (cornerDatumOfCounts D C z false).angle + ((D - C : Nat) : ℚ) := by
+  have hcz : ((C - z : Nat) : ℚ) = (C : ℚ) - (z : ℚ) := by rw [Nat.cast_sub hzC]
+  have hdc : ((D - C : Nat) : ℚ) = (D : ℚ) - (C : ℚ) := by rw [Nat.cast_sub h1]
+  by_cases hD2 : D = 2
+  · have hA : ∀ b, (cornerDatumOfCounts D C z b).angle = 1 := by
+      intro b
+      rw [cdc_two D C z b hD2]
+      rfl
+    rw [hA true, hA false, hcz, hdc]
+    have : (D : ℚ) = 2 := by exact_mod_cast hD2
+    linarith
+  by_cases hDC : D = C
+  · have hz0 : z = 0 := by omega
+    have hD3 : (3 : ℚ) ≤ C := by exact_mod_cast (show 3 ≤ C by omega)
+    have hA : (cornerDatumOfCounts D C z false).angle = 2 / (C : ℚ) := by
+      rw [cdc_circle D C z false hD2 hDC, FaceCorner.clampInt_angle]
+      apply min_eq_left
+      rw [div_le_div_iff₀ (by positivity) (by norm_num)]
+      linarith
+    have hCpos : (C : ℚ) ≠ 0 := by positivity
+    have hDCq : (D : ℚ) = C := by exact_mod_cast hDC
+    rw [hA, hdc, hcz, hz0, hDCq]
+    simp only [Nat.cast_zero, zero_mul, zero_add, sub_zero, sub_self, add_zero]
+    rw [mul_div_cancel₀ _ hCpos]
+  by_cases hDC1 : D = C + 1
+  · have hz1 : z ≤ 1 := by omega
+    have hC2 : 2 ≤ C := by omega
+    have hAEE : (cornerDatumOfCounts D C z true).angle = 0 := by
+      rw [cdc_ee D C z hD2 hDC hDC1, FaceCorner.clampExt_angle]
+      norm_num
+    have hd1 : (D : ℚ) - C = 1 := by
+      have : (D : ℚ) = C + 1 := by exact_mod_cast hDC1
+      linarith
+    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hz1 with hz | hz
+    · have hC2' : (2 : ℚ) ≤ C := by exact_mod_cast hC2
+      have hA : (cornerDatumOfCounts D C z false).angle = 1 / (C : ℚ) := by
+        rw [cdc_ne D C z hD2 hDC hDC1, FaceCorner.clampExt_angle, hz, Nat.sub_zero]
+        apply min_eq_left
+        rw [div_le_div_iff₀ (by positivity) (by norm_num)]
+        linarith
+      rw [hA, hAEE, hdc, hcz, hz, hd1]
+      have hCpos : (C : ℚ) ≠ 0 := by positivity
+      simp only [Nat.cast_zero, zero_mul, zero_add, sub_zero]
+      rw [mul_one_div_cancel hCpos]
+      norm_num
+    · have hC3 : 3 ≤ C := by
+        have := h4 (by omega)
+        omega
+      have hC3' : (3 : ℚ) ≤ C := by exact_mod_cast hC3
+      have hCz : (C : ℚ) - 1 ≠ 0 := by linarith
+      have hA : (cornerDatumOfCounts D C z false).angle = 1 / ((C : ℚ) - 1) := by
+        rw [cdc_ne D C z hD2 hDC hDC1, FaceCorner.clampExt_angle, hz,
+          Nat.cast_sub (by omega), Nat.cast_one]
+        apply min_eq_left
+        rw [div_le_div_iff₀ (by linarith) (by norm_num)]
+        linarith
+      rw [hA, hAEE, hdc, hcz, hz, hd1]
+      simp only [Nat.cast_one, mul_zero, zero_add]
+      rw [mul_one_div_cancel hCz]
+      norm_num
+  · have hD : C + 2 ≤ D := by omega
+    have hA : ∀ b, (cornerDatumOfCounts D C z b).angle = 0 := by
+      intro b
+      rw [cdc_big D C z b hD2 hDC hDC1, FaceCorner.clampExt_angle]
+      norm_num
+    rw [hA true, hA false, hdc]
+    have : (C : ℚ) + 2 ≤ D := by exact_mod_cast hD
+    simp only [mul_zero, zero_add]
+    linarith
+
+/-- A doubly exposed corner has a flat datum or angle zero, whenever `z ≥ 1`. -/
+theorem cornerDatumOfCounts_ee (D C z : Nat) (h3 : C + z ≤ D) (hz : 1 ≤ z) :
+    cornerDatumOfCounts D C z true = .flat ∨ (cornerDatumOfCounts D C z true).angle = 0 := by
+  by_cases hD2 : D = 2
+  · exact Or.inl (cdc_two D C z true hD2)
+  · right
+    have hDC : D ≠ C := by omega
+    by_cases hDC1 : D = C + 1
+    · rw [cdc_ee D C z hD2 hDC hDC1, FaceCorner.clampExt_angle]
+      norm_num
+    · rw [cdc_big D C z true hD2 hDC hDC1, FaceCorner.clampExt_angle]
+      norm_num
+
+open Classical in
+/-- The corner datum at a corner of a vertex of the finite pair-fold graph. -/
+noncomputable def MinimalAreaRelatorBoundarySeed.vertexCornerDatum
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex)
+    (c : seed.PairFoldFaceCornerAtVertex hne v) : FaceCorner :=
+  cornerDatumOfCounts (seed.pairFoldDartCount hne v) (seed.pairFoldCornerCount hne v)
+    (seed.pairFoldEECount hne v) (decide (seed.CornerEE hne c))
+
+open Classical in
 /-- The vertex-link profile at a vertex of the finite pair-fold graph: `corners` is the
-number of face corners at the vertex, `darts` the number of oriented edge ends, and the kind
-is selected by the Euler defect `darts - corners`. -/
+number of face corners at the vertex, `darts` the number of oriented edge ends, and the datum of
+a corner is `vertexCornerDatum`. -/
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldVertexLinkProfile
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) : VertexLinkProfile :=
-  VertexLinkProfile.ofCounts (seed.pairFoldCornerCount hne v) (seed.pairFoldDartCount hne v)
-    (seed.pairFoldCornerCount_le_dartCount hne v) (seed.two_le_pairFoldDartCount hne hcyc v)
-
-theorem MinimalAreaRelatorBoundarySeed.pairFoldVertexLinkProfile_kind_eq_circle_iff
-    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
-    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) :
-    (seed.pairFoldVertexLinkProfile hne hcyc v).kind = .circle ↔
-      seed.pairFoldDartCount hne v = seed.pairFoldCornerCount hne v := by
-  have hle := seed.pairFoldCornerCount_le_dartCount hne v
-  change VertexLinkProfile.kindOfCounts _ _ = _ ↔ _
-  rw [VertexLinkProfile.kindOfCounts_eq_circle_iff]
-  omega
-
-theorem MinimalAreaRelatorBoundarySeed.pairFoldVertexLinkProfile_kind_eq_interval_iff
-    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
-    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) :
-    (seed.pairFoldVertexLinkProfile hne hcyc v).kind = .interval ↔
-      seed.pairFoldDartCount hne v = seed.pairFoldCornerCount hne v + 1 := by
-  have hle := seed.pairFoldCornerCount_le_dartCount hne v
-  change VertexLinkProfile.kindOfCounts _ _ = _ ↔ _
-  rw [VertexLinkProfile.kindOfCounts_eq_interval_iff]
-  omega
-
-theorem MinimalAreaRelatorBoundarySeed.pairFoldVertexLinkProfile_kind_eq_disconnected_iff
-    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
-    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) :
-    (seed.pairFoldVertexLinkProfile hne hcyc v).kind = .disconnected ↔
-      seed.pairFoldCornerCount hne v + 2 ≤ seed.pairFoldDartCount hne v := by
-  have hle := seed.pairFoldCornerCount_le_dartCount hne v
-  change VertexLinkProfile.kindOfCounts _ _ = _ ↔ _
-  rw [VertexLinkProfile.kindOfCounts_eq_disconnected_iff]
-  omega
+    (v : seed.pairFoldFiniteGraph.toDartGraph.Vertex) : VertexLinkProfile where
+  corners := seed.pairFoldCornerCount hne v
+  darts := seed.pairFoldDartCount hne v
+  datum i := seed.vertexCornerDatum hne v
+    ((@Fintype.equivFin _ (seed.pairFoldFaceCornerAtVertexFintype hne v)).symm i)
+  corners_le_darts := seed.pairFoldCornerCount_le_dartCount hne v
+  angle_ineq := by
+    let e := (@Fintype.equivFin _ (seed.pairFoldFaceCornerAtVertexFintype hne v)).symm
+    have hsum : (∑ i : Fin (seed.pairFoldCornerCount hne v),
+        (seed.vertexCornerDatum hne v (e i)).angle) =
+        ∑ c : seed.PairFoldFaceCornerAtVertex hne v, (seed.vertexCornerDatum hne v c).angle :=
+      Equiv.sum_comp e (fun c => (seed.vertexCornerDatum hne v c).angle)
+    have hcases : ∀ c : seed.PairFoldFaceCornerAtVertex hne v,
+        (seed.vertexCornerDatum hne v c).angle =
+          if seed.CornerEE hne c then
+            (cornerDatumOfCounts (seed.pairFoldDartCount hne v) (seed.pairFoldCornerCount hne v)
+              (seed.pairFoldEECount hne v) true).angle
+          else
+            (cornerDatumOfCounts (seed.pairFoldDartCount hne v) (seed.pairFoldCornerCount hne v)
+              (seed.pairFoldEECount hne v) false).angle := by
+      intro c
+      unfold MinimalAreaRelatorBoundarySeed.vertexCornerDatum
+      by_cases h : seed.CornerEE hne c <;> simp [h]
+    have hC : (Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+        seed.CornerEE hne c).card +
+        (Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+          ¬ seed.CornerEE hne c).card = seed.pairFoldCornerCount hne v := by
+      have := Finset.card_filter_add_card_filter_not
+        (s := (Finset.univ : Finset (seed.PairFoldFaceCornerAtVertex hne v)))
+        (fun c => seed.CornerEE hne c)
+      rw [Finset.card_univ] at this
+      exact this
+    have hsplit : (∑ c : seed.PairFoldFaceCornerAtVertex hne v,
+        (seed.vertexCornerDatum hne v c).angle) =
+        (seed.pairFoldEECount hne v : ℚ) *
+          (cornerDatumOfCounts (seed.pairFoldDartCount hne v) (seed.pairFoldCornerCount hne v)
+            (seed.pairFoldEECount hne v) true).angle +
+        ((seed.pairFoldCornerCount hne v - seed.pairFoldEECount hne v : Nat) : ℚ) *
+          (cornerDatumOfCounts (seed.pairFoldDartCount hne v) (seed.pairFoldCornerCount hne v)
+            (seed.pairFoldEECount hne v) false).angle := by
+      simp only [hcases]
+      rw [Finset.sum_ite, Finset.sum_const, Finset.sum_const, nsmul_eq_mul, nsmul_eq_mul]
+      have hz : seed.pairFoldEECount hne v =
+          (Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+            seed.CornerEE hne c).card := rfl
+      have : seed.pairFoldCornerCount hne v - seed.pairFoldEECount hne v =
+          (Finset.univ.filter fun c : seed.PairFoldFaceCornerAtVertex hne v =>
+            ¬ seed.CornerEE hne c).card := by omega
+      rw [this]
+      rfl
+    have hnum := cornerDatumOfCounts_angle_ineq (seed.pairFoldDartCount hne v)
+      (seed.pairFoldCornerCount hne v) (seed.pairFoldEECount hne v)
+      (seed.pairFoldCornerCount_le_dartCount hne v) (seed.two_le_pairFoldDartCount hne hcyc v)
+      (seed.ee_counting hne v).1 (seed.ee_counting hne v).2.1 (seed.ee_counting hne v).2.2
+    change (2 : ℚ) ≤ (∑ i : Fin (seed.pairFoldCornerCount hne v),
+        (seed.vertexCornerDatum hne v (e i)).angle) +
+      ((seed.pairFoldDartCount hne v - seed.pairFoldCornerCount hne v : Nat) : ℚ)
+    rw [hsum, hsplit]
+    exact hnum
 
 end Profile
 
@@ -628,7 +925,7 @@ structure MinimalAreaRelatorBoundarySeed.PairFoldFaceKindData
     2 ≤ FaceCorner.weight (seed.pairFoldFaceCornerList hne hcyc f)
   shell_sides : ∀ f i, kind f = .shell i →
     FaceCorner.arcCount (seed.pairFoldFaceCornerList hne hcyc f) = i + 1
-  shell_exteriorCorners : ∀ f i, kind f = .shell i →
+  shell_exteriorCorners : ∀ f i, 4 ≤ i → kind f = .shell i →
     2 ≤ FaceCorner.exteriorCount (seed.pairFoldFaceCornerList hne hcyc f)
 
 /-- The link-corner map data of the finite pair-fold complex, given the face classification. -/

@@ -1,5 +1,6 @@
 import SmallCancellation.PairFoldProfile
 import SmallCancellation.PairFoldPieces
+import SmallCancellation.PairFoldHairs
 import SmallCancellation.Shell
 import Mathlib.Data.Finset.Sort
 
@@ -158,39 +159,16 @@ theorem FaceCorner.weight_eq_sum (L : List FaceCorner) :
   | nil => rfl
   | cons c cs ih => simp [FaceCorner.weight, ih]
 
-theorem VertexLinkProfile.cornerDatum_isFlat_iff (p : VertexLinkProfile) (i : Fin p.corners) :
-    (p.cornerDatum i).isFlat = true ↔ p.darts = 2 := by
-  have hc : 1 ≤ p.corners := by have := i.2; omega
-  cases hk : p.kind with
-  | circle =>
-      have h1 := p.circle_darts hk
-      have h2 := p.circle_min_corners hk
-      by_cases h : p.corners = 2
-      · simp [VertexLinkProfile.cornerDatum, hk, h]; omega
-      · simp [VertexLinkProfile.cornerDatum, hk, h]; omega
-  | interval =>
-      have h1 := p.interval_darts hk
-      have h2 := p.interval_min_corners hk
-      by_cases h : p.corners = 1
-      · simp [VertexLinkProfile.cornerDatum, hk, h]; omega
-      · simp [VertexLinkProfile.cornerDatum, hk, h]; omega
-  | disconnected =>
-      have h1 := p.disconnected_euler hk
-      simp [VertexLinkProfile.cornerDatum, hk]; omega
+theorem FaceCorner.isFlat_eq_true_iff (c : FaceCorner) : c.isFlat = true ↔ c = .flat := by
+  cases c <;> simp
 
-theorem VertexLinkProfile.cornerDatum_isExterior_of_ne_circle (p : VertexLinkProfile)
-    (i : Fin p.corners) (hk : p.kind ≠ .circle) (hd : p.darts ≠ 2) :
-    (p.cornerDatum i).isExterior = true := by
-  have hc : 1 ≤ p.corners := by have := i.2; omega
-  cases hk' : p.kind with
-  | circle => exact absurd hk' hk
-  | interval =>
-      have h1 := p.interval_darts hk'
-      have h2 := p.interval_min_corners hk'
-      have h : p.corners ≠ 1 := by omega
-      simp [VertexLinkProfile.cornerDatum, hk', h]
-  | disconnected =>
-      simp [VertexLinkProfile.cornerDatum, hk']
+theorem cornerDatumOfCounts_isExterior (D C z : Nat) (ee : Bool) (h2 : D ≠ 2) (h : D ≠ C) :
+    (cornerDatumOfCounts D C z ee).isExterior = true := by
+  by_cases h1 : D = C + 1
+  · cases ee
+    · rw [cdc_ne D C z h2 h h1]; rfl
+    · rw [cdc_ee D C z h2 h h1]; rfl
+  · rw [cdc_big D C z ee h2 h h1]; rfl
 
 /-! ### The datum of the corner before a side -/
 
@@ -202,21 +180,38 @@ noncomputable def MinimalAreaRelatorBoundarySeed.sideDatum
   let c := (seed.pairFoldLinkCornerEquivSide hne hcyc).symm s
   (seed.pairFoldVertexLinkProfile hne hcyc c.1).cornerDatum c.2
 
+theorem MinimalAreaRelatorBoundarySeed.sideDatum_eq
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord) (s : seed.RelatorSideOccurrence) :
+    seed.sideDatum hne hcyc s =
+      seed.vertexCornerDatum hne (seed.sideVertex hne s) ⟨s, rfl⟩ := by
+  unfold MinimalAreaRelatorBoundarySeed.sideDatum
+  show seed.vertexCornerDatum hne (seed.sideVertex hne s)
+    ((@Fintype.equivFin _ (seed.pairFoldFaceCornerAtVertexFintype hne
+      (seed.sideVertex hne s))).symm
+      ((@Fintype.equivFin _ (seed.pairFoldFaceCornerAtVertexFintype hne
+      (seed.sideVertex hne s))) ⟨s, rfl⟩)) = _
+  rw [Equiv.symm_apply_apply]
+
 theorem MinimalAreaRelatorBoundarySeed.sideDatum_isFlat_iff
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord) (s : seed.RelatorSideOccurrence) :
     (seed.sideDatum hne hcyc s).isFlat = true ↔
-      seed.pairFoldDartCount hne (seed.sideVertex hne s) = 2 :=
-  VertexLinkProfile.cornerDatum_isFlat_iff _ ((seed.pairFoldLinkCornerEquivSide hne hcyc).symm s).2
+      seed.pairFoldDartCount hne (seed.sideVertex hne s) = 2 := by
+  rw [seed.sideDatum_eq, FaceCorner.isFlat_eq_true_iff]
+  unfold MinimalAreaRelatorBoundarySeed.vertexCornerDatum
+  exact cornerDatumOfCounts_eq_flat_iff _ _ _ _
 
 theorem MinimalAreaRelatorBoundarySeed.sideDatum_isExterior
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord) (s : seed.RelatorSideOccurrence)
-    (hk : (seed.pairFoldVertexLinkProfile hne hcyc (seed.sideVertex hne s)).kind ≠ .circle)
+    (hk : seed.pairFoldDartCount hne (seed.sideVertex hne s) ≠
+      seed.pairFoldCornerCount hne (seed.sideVertex hne s))
     (hd : seed.pairFoldDartCount hne (seed.sideVertex hne s) ≠ 2) :
-    (seed.sideDatum hne hcyc s).isExterior = true :=
-  VertexLinkProfile.cornerDatum_isExterior_of_ne_circle _
-    ((seed.pairFoldLinkCornerEquivSide hne hcyc).symm s).2 hk hd
+    (seed.sideDatum hne hcyc s).isExterior = true := by
+  rw [seed.sideDatum_eq]
+  unfold MinimalAreaRelatorBoundarySeed.vertexCornerDatum
+  exact cornerDatumOfCounts_isExterior _ _ _ _ hd hk
 
 /-! ### Circle vertices have no exposed germs -/
 
@@ -317,9 +312,7 @@ theorem MinimalAreaRelatorBoundarySeed.sideDatum_isExterior_of_exposed
     (seed.sideDatum hne hcyc s).isExterior = true := by
   apply seed.sideDatum_isExterior hne hcyc s
   · intro hk
-    have := (seed.pairFoldVertexLinkProfile_kind_eq_circle_iff hne hcyc
-      (seed.sideVertex hne s)).mp hk
-    obtain ⟨h1, h2⟩ := seed.partner_ne_none_of_circle hne s this
+    obtain ⟨h1, h2⟩ := seed.partner_ne_none_of_circle hne s hk
     rcases hexp with h | h
     · exact h1 h
     · exact h2 h
@@ -1205,6 +1198,33 @@ def MinimalAreaRelatorBoundarySeed.ExposedCornerPure
     seed.pairFoldFaceSidePartner? (seed.pairFoldFaceSidePrev s) = none →
     (seed.sideDatum hne hcyc s).isFlat = true ∨ (seed.sideDatum hne hcyc s).angle = 0
 
+/-- **A corner between two exposed sides is flat or has angle zero.** Such a corner is a
+single-corner path component of the link, so by the counting at its vertex the datum assigned to
+it is flat (two edge ends) or exterior of angle `0`. -/
+theorem MinimalAreaRelatorBoundarySeed.exposedCornerPure
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord) : seed.ExposedCornerPure hne hcyc := by
+  classical
+  intro s h1 h2
+  rw [seed.sideDatum_eq]
+  unfold MinimalAreaRelatorBoundarySeed.vertexCornerDatum
+  have hee : seed.CornerEE hne
+      (⟨s, rfl⟩ : seed.PairFoldFaceCornerAtVertex hne (seed.sideVertex hne s)) := ⟨h1, h2⟩
+  have hz : 1 ≤ seed.pairFoldEECount hne (seed.sideVertex hne s) := by
+    unfold MinimalAreaRelatorBoundarySeed.pairFoldEECount
+    exact Finset.card_pos.mpr ⟨⟨s, rfl⟩, by simpa using hee⟩
+  have hcount := (seed.ee_counting hne (seed.sideVertex hne s)).1
+  have hdec : decide (seed.CornerEE hne
+      (⟨s, rfl⟩ : seed.PairFoldFaceCornerAtVertex hne (seed.sideVertex hne s))) = true :=
+    decide_eq_true hee
+  rw [hdec]
+  rcases cornerDatumOfCounts_ee _ _ _ hcount hz with h | h
+  · left
+    rw [h]
+    rfl
+  · right
+    exact h
+
 /-- Weight of a face with exposed arcs: at least the number of exposed arcs. -/
 theorem MinimalAreaRelatorBoundarySeed.card_exposed_le_weight
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
@@ -1584,32 +1604,23 @@ theorem MinimalAreaRelatorBoundarySeed.two_le_exteriorCount_of_shell
   obtain ⟨hX, hi'⟩ := seed.faceKind_eq_shell hne hcyc f i h
   exact seed.two_le_exteriorCount hne hcyc f hX (by omega)
 
-/-- No face has exactly one non-flat corner. This is false for a lollipop face (for example
-`⟨a, b | a^7, b^7⟩` and `w = a^7 b^7`); see `NOTES_CLASSIFY.md`. -/
-def MinimalAreaRelatorBoundarySeed.NoLollipopFace
-    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
-    (hcyc : FreeGroup.IsCyclicallyReduced w.toWord) : Prop :=
-  ∀ f : Fin seed.boundary.reducedBalloons.length,
-    FaceCorner.arcCount (seed.pairFoldFaceCornerList hne hcyc f) ≠ 1
-
 /-- **The face classification of the finite pair-fold complex.** -/
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldFaceKindData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
-    (hpure : seed.ExposedCornerPure hne hcyc)
-    (h2 : 2 ≤ seed.boundary.reducedBalloons.length)
-    (hnl : seed.NoLollipopFace hne hcyc) :
+    (hc : CPrimeSix P.relators)
+    (h2 : 2 ≤ seed.boundary.reducedBalloons.length) :
     seed.PairFoldFaceKindData hne hcyc where
   kind := seed.faceKind hne hcyc
   internal_sides := fun f h =>
-    seed.seven_le_arcCount_of_internal hne hcyc hc hno f (seed.faceKind_eq_internal hne hcyc f h)
+    seed.seven_le_arcCount_of_internal hne hcyc hc seed.noMirrorSharedEdges f
+      (seed.faceKind_eq_internal hne hcyc f h)
   external_weight := fun f h => by
     obtain ⟨hnot, hX⟩ := seed.faceKind_eq_external hne hcyc f h
     have hpos := seed.card_exposed_start_pos hne hcyc h2 f hnot
     have hge : 2 ≤ (Finset.univ.filter fun j => seed.NFAt hne hcyc f j ∧ seed.ExpAt f j).card := by
       omega
-    have hw := seed.card_exposed_le_weight hne hcyc hpure f
+    have hw := seed.card_exposed_le_weight hne hcyc (seed.exposedCornerPure hne hcyc) f
     have hge' : (2 : ℚ) ≤
         ((Finset.univ.filter fun j => seed.NFAt hne hcyc f j ∧ seed.ExpAt f j).card : ℚ) := by
       exact_mod_cast hge
@@ -1618,22 +1629,20 @@ noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldFaceKindData
     obtain ⟨hX, hi⟩ := seed.faceKind_eq_shell hne hcyc f i h
     have := seed.one_le_arcCount_of_exposed_start hne hcyc f hX
     omega
-  shell_exteriorCorners := fun f i h => by
-    obtain ⟨hX, hi⟩ := seed.faceKind_eq_shell hne hcyc f i h
-    have h1 := seed.one_le_arcCount_of_exposed_start hne hcyc f hX
-    have h3 := hnl f
-    exact seed.two_le_exteriorCount hne hcyc f hX (by omega)
+  shell_exteriorCorners := fun f i hi h =>
+    seed.two_le_exteriorCount_of_shell hne hcyc f i h hi
 
 /-- The piece data of an internal face, for the `CurvatureFace` assembled from the corner list. -/
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalFacePieceData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
+    (hc : CPrimeSix P.relators)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hint : ∀ j : Fin (seed.sideRel f).length, seed.pairFoldFaceSidePartner? ⟨f, j⟩ ≠ none)
     (face : CurvatureFace) (hface : face.corners = seed.pairFoldFaceCornerList hne hcyc f) :
     InternalFacePieceData P face :=
-  let d := Classical.choice (seed.exists_internalArcData hne hcyc hc hno f hint)
+  let d := Classical.choice
+    (seed.exists_internalArcData hne hcyc hc seed.noMirrorSharedEdges f hint)
   { relator := (seed.boundary.reducedBalloons.get f).label.relator
     relator_mem := (seed.boundary.reducedBalloons.get f).label.relator_mem
     arcs := d.arcs
@@ -1651,16 +1660,14 @@ noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalFacePieceData
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
-    (hpure : seed.ExposedCornerPure hne hcyc)
+    (hc : CPrimeSix P.relators)
     (h2 : 2 ≤ seed.boundary.reducedBalloons.length)
-    (hnl : seed.NoLollipopFace hne hcyc)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hf : ((seed.pairFoldLinkCornerMapData hne hcyc
-      (seed.pairFoldFaceKindData hne hcyc hc hno hpure h2 hnl)).faces f).kind = .internal) :
+      (seed.pairFoldFaceKindData hne hcyc hc h2)).faces f).kind = .internal) :
     InternalFacePieceData P ((seed.pairFoldLinkCornerMapData hne hcyc
-      (seed.pairFoldFaceKindData hne hcyc hc hno hpure h2 hnl)).faces f) :=
-  seed.pairFoldInternalFacePieceData hne hcyc hc hno f
+      (seed.pairFoldFaceKindData hne hcyc hc h2)).faces f) :=
+  seed.pairFoldInternalFacePieceData hne hcyc hc f
     (seed.faceKind_eq_internal hne hcyc f hf) _ rfl
 
 end Classify

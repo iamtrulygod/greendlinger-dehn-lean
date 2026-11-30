@@ -76,3 +76,7 @@ No leaf:
    (sides of face f = relator length) and `pairFoldVertexLinkProfile_kind_eq_*_iff` for the corner data
    (`cornerDatum`: flat for a circle with 2 corners / interval with 1 corner, interior `2/n`, exterior `1/n`, 0 for disconnected).
 3. Plan items D (pieces from minimality), E (shell data), F (infinite relator sets) are untouched.
+
+> UPDATE (face classification round): the kind-based `VertexLinkProfile` described below was replaced by a profile carrying
+> per-corner data (`datum`, `angle_ineq`); `ofCounts`, `kindOfCounts` and the `kind` iff lemmas are gone. See `NOTES_CLASSIFY.md`.
+
