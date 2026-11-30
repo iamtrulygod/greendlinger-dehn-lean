@@ -132,7 +132,7 @@ theorem RelatorCertificate.mem_normalClosure {R : List (FreeGroup α)} {w : Free
   | conjugate g r hr =>
     have hr' : r ∈ Subgroup.normalClosure (relationSet R) :=
       Subgroup.subset_normalClosure hr
-    exact Subgroup.Normal.conj_mem Subgroup.normalClosure_normal r hr' g
+    exact (Subgroup.normalClosure_normal (s := relationSet R)).conj_mem r hr' g
 
 theorem RelatorCertificate.nonempty_of_mem_normalClosure {R : List (FreeGroup α)}
     {w : FreeGroup α} (h : w ∈ Subgroup.normalClosure (relationSet R)) :
@@ -141,7 +141,8 @@ theorem RelatorCertificate.nonempty_of_mem_normalClosure {R : List (FreeGroup α
   apply Subgroup.closure_induction
     (p := fun x _ => Nonempty (RelatorCertificate R x))
   · intro x hx
-    rcases Group.mem_conjugatesOfSet_iff.mp hx with ⟨r, hr, hconj⟩
+    have hx' : x ∈ Group.conjugatesOfSet (relationSet R) := hx
+    rcases Group.mem_conjugatesOfSet_iff.mp hx' with ⟨r, hr, hconj⟩
     rcases isConj_iff.mp hconj with ⟨g, hg⟩
     have hr' : r ∈ R := hr
     rw [← hg]

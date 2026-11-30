@@ -399,8 +399,11 @@ theorem card_unpaired_pairing_slots_le_two_of_connected
       ⟨⟨v, hvRight⟩, fun x => Subtype.ext (Subsingleton.elim _ _)⟩
     simp [Nat.card_eq_fintype_card, leftSlots, rightSlots]
   · have hdisjoint : Disjoint leftPred rightPred := by
-      exact Set.disjoint_left.mpr (fun v hvLeft hvRight =>
-        hinter ⟨v, hvLeft, hvRight⟩)
+      rw [Pi.disjoint_iff]
+      intro v
+      rw [disjoint_iff_inf_le]
+      intro h
+      exact hinter ⟨v, h.1, h.2⟩
     have hcardEither : Fintype.card eitherSlots =
         Fintype.card leftSlots + Fintype.card rightSlots :=
       Fintype.card_subtype_or_disjoint leftPred rightPred hdisjoint

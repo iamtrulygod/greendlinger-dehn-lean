@@ -214,6 +214,32 @@ theorem faceCornerList_length (f : F) :
     (D.faceCornerList f).length = D.faceSideCount f := by
   simp [faceCornerList, faceSideCount]
 
+theorem cornerDatum_ne_flat (c : D.Corner) : D.cornerDatum c ≠ FaceCorner.flat := by
+  unfold cornerDatum
+  split <;> simp
+
+theorem flatCount_map_cornerDatum (cs : List D.Corner) :
+    FaceCorner.flatCount (cs.map D.cornerDatum) = 0 := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih =>
+      have hne := D.cornerDatum_ne_flat c
+      simp only [List.map_cons]
+      cases h : D.cornerDatum c with
+      | exterior a ha => simpa [FaceCorner.flatCount] using ih
+      | interior a ha => simpa [FaceCorner.flatCount] using ih
+      | flat => exact absurd h hne
+
+/-- A disk map has no flat corners, so its arcs are all its sides. -/
+theorem faceCornerList_arcCount (f : F) :
+    FaceCorner.arcCount (D.faceCornerList f) = D.faceSideCount f := by
+  have h := FaceCorner.counts_eq_length (D.faceCornerList f)
+  have h0 : FaceCorner.flatCount (D.faceCornerList f) = 0 :=
+    D.flatCount_map_cornerDatum _
+  have hl := D.faceCornerList_length f
+  unfold FaceCorner.arcCount
+  omega
+
 theorem faceCornerList_angleSum (f : F) :
     FaceCorner.angleSum (D.faceCornerList f) = D.faceAngleSum f := by
   classical
@@ -233,16 +259,11 @@ remain after the map has supplied its actual corner incidences. -/
 structure FaceClassification where
   kind : F → CurvatureFaceKind
   internal_sides : ∀ f, kind f = .internal → 7 ≤ D.faceSideCount f
-  internal_exteriorCorners : ∀ f, kind f = .internal →
-    FaceCorner.exteriorCount (D.faceCornerList f) = 0
-  external_sides : ∀ f, kind f = .external → 4 ≤ D.faceSideCount f
-  external_small_exteriorCorners : ∀ f, kind f = .external →
-    D.faceSideCount f ≤ 5 → 4 ≤ FaceCorner.exteriorCount (D.faceCornerList f)
-  external_large_exteriorCorners : ∀ f, kind f = .external →
-    6 ≤ D.faceSideCount f → 1 ≤ FaceCorner.exteriorCount (D.faceCornerList f)
+  external_weight : ∀ f, kind f = .external →
+    2 ≤ FaceCorner.weight (D.faceCornerList f)
   shell_sides : ∀ f i, kind f = .shell i → D.faceSideCount f = i + 1
   shell_exteriorCorners : ∀ f i, kind f = .shell i →
-    FaceCorner.exteriorCount (D.faceCornerList f) = 2
+    2 ≤ FaceCorner.exteriorCount (D.faceCornerList f)
 
 noncomputable def FaceClassification.curvatureFace (C : D.FaceClassification) (f : F) :
     CurvatureFace where
@@ -250,26 +271,14 @@ noncomputable def FaceClassification.curvatureFace (C : D.FaceClassification) (f
   corners := D.faceCornerList f
   internal_sides := by
     intro h
-    rw [D.faceCornerList_length]
+    rw [D.faceCornerList_arcCount]
     exact C.internal_sides f h
-  internal_exteriorCorners := by
+  external_weight := by
     intro h
-    exact C.internal_exteriorCorners f h
-  external_sides := by
-    intro h
-    rw [D.faceCornerList_length]
-    exact C.external_sides f h
-  external_small_exteriorCorners := by
-    intro h hsmall
-    apply C.external_small_exteriorCorners f h
-    simpa [D.faceCornerList_length] using hsmall
-  external_large_exteriorCorners := by
-    intro h hlarge
-    apply C.external_large_exteriorCorners f h
-    simpa [D.faceCornerList_length] using hlarge
+    exact C.external_weight f h
   shell_sides := by
     intro i h
-    rw [D.faceCornerList_length]
+    rw [D.faceCornerList_arcCount]
     exact C.shell_sides f i h
   shell_exteriorCorners := by
     intro i h

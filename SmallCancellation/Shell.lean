@@ -16,7 +16,7 @@ structure InternalFacePieceData {α : Type u} [Fintype α] [DecidableEq α]
   relator : FreeGroup α
   relator_mem : relator ∈ P.relators
   arcs : List (Word α)
-  sides_eq : f.sides = arcs.length
+  sides_eq : f.arcs = arcs.length
   perimeter_eq : relator.toWord.length = (arcs.map List.length).sum
   perimeter_pos : 0 < relator.toWord.length
   pieces : ∀ u ∈ arcs, IsPiece P.relators u
@@ -73,7 +73,7 @@ theorem InternalFacePieceData.seven_sides
     {α : Type u} [Fintype α] [DecidableEq α]
     {P : SymmetrizedPresentation α} {f : CurvatureFace}
     (d : InternalFacePieceData P f) (hc : CPrimeSix P.relators) :
-    7 ≤ f.sides := by
+    7 ≤ f.arcs := by
   have hprefix : ∀ u ∈ d.arcs, ∃ r ∈ P.relators, ∃ tail,
       r.toWord = u ++ tail ∧ r.toWord.length = d.relator.toWord.length := by
     intro u hu
@@ -97,7 +97,7 @@ theorem CurvatureFace.curvature_nonpos_of_cPrimeSix_pieceBoundary
     (hkind : f.kind = .internal)
     {relator : FreeGroup α} (hrelator : relator ∈ P.relators)
     {arcs : List (Word α)}
-    (hsides : f.sides = arcs.length)
+    (hsides : f.arcs = arcs.length)
     (hperimeter : relator.toWord.length = (arcs.map List.length).sum)
     (hperimeter_pos : 0 < relator.toWord.length)
     (hpieces : ∀ u ∈ arcs, IsPiece P.relators u)
@@ -114,12 +114,10 @@ theorem CurvatureFace.curvature_nonpos_of_cPrimeSix_pieceBoundary
     simp [List.length_append, Nat.add_comm]
   have hseven := cPrimeSix_fullBoundary_has_seven_arcs hc hperimeter
     hperimeter_pos hpieces hprefix
-  have hfaceSides : 7 ≤ f.sides := by rw [hsides]; exact hseven
-  have hcorners := f.internal_exteriorCorners hkind
+  have hfaceSides : 7 ≤ f.arcs := by rw [hsides]; exact hseven
   have hbound := f.curvature_le_local_bound
-  simp only [CurvatureFace.exteriorCorners] at hbound
-  rw [hcorners] at hbound
-  have hsidesQ : (7 : ℚ) ≤ (f.sides : ℚ) := by exact_mod_cast hfaceSides
+  have hsidesQ : (7 : ℚ) ≤ (f.arcs : ℚ) := by exact_mod_cast hfaceSides
+  have hext : (0 : ℚ) ≤ (f.exteriorCorners : ℚ) := by positivity
   nlinarith [hbound]
 
 /-- For a finite face family with Gauss--Bonnet accounting, actual C'(1/6)
@@ -209,10 +207,10 @@ theorem cPrimeSix_shell_gives_cyclicRedex
     {R : List (FreeGroup α)} (hc : CPrimeSix R)
     {w : FreeGroup α} {pre suf : Word α}
     {relator : FreeGroup α} {exterior : Word α}
-    {arcs : List (Word α)}
+    {arcs : List (Word α)} {rest : Word α}
     (hsplit : w.toWord = pre ++ suf)
     (hrotation : (FreeGroup.mk (suf ++ pre)).toWord =
-      exterior ++ arcs.flatten)
+      exterior ++ rest)
     (hrelator : relator ∈ R)
     (hboundary : relator.toWord = exterior ++ arcs.flatten)
     (hperimeter_pos : 0 < relator.toWord.length)
@@ -228,7 +226,7 @@ theorem cPrimeSix_shell_gives_cyclicRedex
   have hlong : relator.toWord.length < 2 * exterior.length :=
     cPrimeSix_shell_exterior_longer_than_half hc hperimeter hperimeter_pos
       hcount hpieces hprefix
-  refine ⟨⟨pre, suf, ⟨[], exterior, arcs.flatten, relator, arcs.flatten⟩⟩,
+  refine ⟨⟨pre, suf, ⟨[], exterior, rest, relator, arcs.flatten⟩⟩,
     ?_⟩
   refine ⟨hsplit, ?_⟩
   refine ⟨?_, hrelator, hboundary, ?_⟩
@@ -248,10 +246,10 @@ theorem cPrimeSix_shell_gives_cyclicRedex_of_cyclicPieces
     (hc : CPrimeSix P.relators)
     {w : FreeGroup α} {pre suf : Word α}
     {relator : FreeGroup α} {exterior : Word α}
-    {arcs : List (Word α)}
+    {arcs : List (Word α)} {rest : Word α}
     (hsplit : w.toWord = pre ++ suf)
     (hrotation : (FreeGroup.mk (suf ++ pre)).toWord =
-      exterior ++ arcs.flatten)
+      exterior ++ rest)
     (hrelator : relator ∈ P.relators)
     (hboundary : relator.toWord = exterior ++ arcs.flatten)
     (hperimeter_pos : 0 < relator.toWord.length)
@@ -281,8 +279,10 @@ structure ShellRedexData {α : Type u} [Fintype α] [DecidableEq α]
   relator : FreeGroup α
   exterior : Word α
   arcs : List (Word α)
+  /-- The rest of the rotated boundary after the exterior arc. -/
+  rest : Word α
   boundarySplit : w.toWord = pre ++ suf
-  rotatedBoundary : (FreeGroup.mk (suf ++ pre)).toWord = exterior ++ arcs.flatten
+  rotatedBoundary : (FreeGroup.mk (suf ++ pre)).toWord = exterior ++ rest
   relator_mem : relator ∈ P.relators
   relatorBoundary : relator.toWord = exterior ++ arcs.flatten
   perimeter_pos : 0 < relator.toWord.length

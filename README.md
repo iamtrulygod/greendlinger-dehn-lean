@@ -63,3 +63,19 @@ This repository pins Lean 4.35.0-rc2 and Mathlib commit 065356127b1dc0016f66b728
 The cancellation-trace layer proves composition and left/right context transport for source occurrences, with explicit source-index lemmas across word reassociation. Finite-index lemmas split pair and survivor relabeling across an appended word and identify shifted suffix positions with the suffix occurrence list. Both append and bracket nodes now match their executable traces against `replayMappedTrace`, yielding the full induction theorem for arbitrary source-occurrence lists. The planar disk construction and Greendlinger theorem remain open.
 
 The remaining bridge must extend the indexed side-to-dart map to a valid planar cell map with cyclic orders and vertex links, then derive its Euler and aggregate incidence accounting, external-face bounds, reducedness-to-piece facts, and shell profile. It must handle cut vertices and semi-exterior vertices, or prove a valid reduction to the disk case. The new `boundaryOccurrenceDartPairReducedWalk` carries the reduced target boundary on the exact graph used by the global pair-fold incidence ledger, with a checked graph-equality theorem. Every balloon relator has a closed labeled walk in the sequentially folded 1-skeleton. Neither quotient has a proved planar rotation system, and the composed theorem still consumes the complete curvature-and-shell profile as explicit data. The project is not yet Palomar-ready; no intake or registration has been made.
+
+## Changes in this fork (iamtrulygod, November 2026)
+
+This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0, see `LICENSE`). Changes relative to upstream commit `91aba4f`:
+
+* **Port** to Lean 4.37.0-rc1 and a November 2026 Mathlib (two API fixes in `Certificates.lean` and `PairingComponents.lean`).
+* **Bug fix in `ShellRedexData`** (`Shell.lean`): the shell lemma forced a rotation of the boundary word to equal the relator word,
+  which made `CurvatureShellProfileProperty` unsatisfiable for words needing two or more relators. `ShellRedexData` now has a field `rest`.
+* **New corner model**: `FaceCorner.flat` (angle 1, degree-two vertices), arc counts, curvature weight; `CurvatureFace` rules replaced by
+  `internal_sides` (>= 7 arcs), `external_weight` (weight >= 2) and shell rules (arcs = i + 1, >= 2 exterior corners).
+* **New files**: `PairFoldEuler.lean` (Euler inequality `E + 1 <= V + F` for the pair-fold complex), `Dipole.lean` (dipole cancellation),
+  `PairFoldProfile.lean` (vertex link profiles, dart count, corner-to-face map, assembly of `LinkCornerMapData` from a face classification),
+  `PairFoldPieces.lean` (a directly matched pair of relator sides cannot be mirror images, so the shared arc is a `C'(1/6)` piece).
+
+Still open: classifying faces to produce `PairFoldFaceKindData`, the shared-edge case through stem letters of other balloons, shell data,
+and infinite relator sets. See `FINISH_PLAN.md` and `notes/`. This is still a research prototype: `CurvatureShellProfileProperty` is not proved.

@@ -25,9 +25,9 @@ structure VertexLinkProfile where
   corners : Nat
   darts : Nat
   circle_darts : kind = .circle → darts = corners
-  circle_min_corners : kind = .circle → 3 ≤ corners
+  circle_min_corners : kind = .circle → 2 ≤ corners
   interval_darts : kind = .interval → darts = corners + 1
-  interval_min_corners : kind = .interval → 2 ≤ corners
+  interval_min_corners : kind = .interval → 1 ≤ corners
   disconnected_euler : kind = .disconnected → corners + 2 ≤ darts
 
 namespace VertexLinkProfile
@@ -61,19 +61,23 @@ def angleSum (p : VertexLinkProfile) : ℚ :=
 face curvature argument. -/
 def cornerDatum (p : VertexLinkProfile) (_i : Fin p.corners) : FaceCorner :=
   if h : p.kind = .circle then
+    if h2 : p.corners = 2 then .flat else
     .interior (2 / (p.corners : ℚ)) (by
       have hcount := p.circle_min_corners h
       have hpos : (0 : ℚ) < (p.corners : ℚ) := by
         exact_mod_cast (show 0 < p.corners by omega)
-      have hcountQ : (3 : ℚ) ≤ (p.corners : ℚ) := by exact_mod_cast hcount
+      have hcountQ : (3 : ℚ) ≤ (p.corners : ℚ) := by
+        exact_mod_cast (show 3 ≤ p.corners by omega)
       rw [div_le_iff₀ hpos]
       nlinarith [hcountQ])
   else if h : p.kind = .interval then
+    if h1 : p.corners = 1 then .flat else
     .exterior (1 / (p.corners : ℚ)) (by
       have hcount := p.interval_min_corners h
       have hpos : (0 : ℚ) < (p.corners : ℚ) := by
         exact_mod_cast (show 0 < p.corners by omega)
-      have hcountQ : (2 : ℚ) ≤ (p.corners : ℚ) := by exact_mod_cast hcount
+      have hcountQ : (2 : ℚ) ≤ (p.corners : ℚ) := by
+        exact_mod_cast (show 2 ≤ p.corners by omega)
       rw [div_le_iff₀ hpos]
       nlinarith [hcountQ])
   else .exterior 0 (by norm_num)
@@ -81,7 +85,16 @@ def cornerDatum (p : VertexLinkProfile) (_i : Fin p.corners) : FaceCorner :=
 @[simp]
 theorem cornerDatum_angle (p : VertexLinkProfile) (i : Fin p.corners) :
     (p.cornerDatum i).angle = p.cornerAngle i := by
-  cases hk : p.kind <;> simp [cornerDatum, cornerAngle, FaceCorner.angle, hk]
+  cases hk : p.kind with
+  | circle =>
+      by_cases h2 : p.corners = 2
+      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h2]
+      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h2]
+  | interval =>
+      by_cases h1 : p.corners = 1
+      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h1]
+      · simp [cornerDatum, cornerAngle, FaceCorner.angle, hk, h1]
+  | disconnected => simp [cornerDatum, cornerAngle, FaceCorner.angle, hk]
 
 /-- The angles around one vertex sum to 2 on a circle link, 1 on an interval
 link, and 0 on a disconnected link. -/

@@ -30,3 +30,7 @@ import SmallCancellation.PairFoldFiniteComplex
 import SmallCancellation.PairFoldVertexLink
 import SmallCancellation.PairFoldCellLink
 import SmallCancellation.PairFoldLinkComponents
+import SmallCancellation.PairFoldEuler
+import SmallCancellation.Dipole
+import SmallCancellation.PairFoldProfile
+import SmallCancellation.PairFoldPieces

@@ -17,24 +17,43 @@ local angle bound supplied by the diagram geometry. -/
 inductive FaceCorner where
   | exterior (angle : ℚ) (angle_le : angle ≤ 1 / 2)
   | interior (angle : ℚ) (angle_le : angle ≤ 2 / 3)
+  /-- A straight corner of angle 1 at a vertex of degree two (an interior vertex
+  with two corners, or a boundary vertex with one). It lies inside an arc, so it
+  counts as a side but not as an arc end: it adds 1 to both the angle sum and the
+  side count and leaves the curvature of the face unchanged. -/
+  | flat
   deriving DecidableEq
 
 /-- Angle value carried by one diagram corner. -/
 def FaceCorner.angle : FaceCorner → ℚ
   | .exterior a _ => a
   | .interior a _ => a
+  | .flat => 1
 
 /-- Number of exterior corners in a finite cyclic list of corners. -/
 def FaceCorner.exteriorCount : List FaceCorner → Nat
   | [] => 0
   | .exterior _ _ :: cs => FaceCorner.exteriorCount cs + 1
   | .interior _ _ :: cs => FaceCorner.exteriorCount cs
+  | .flat :: cs => FaceCorner.exteriorCount cs
 
 /-- Number of interior corners in a finite cyclic list of corners. -/
 def FaceCorner.interiorCount : List FaceCorner → Nat
   | [] => 0
   | .exterior _ _ :: cs => FaceCorner.interiorCount cs
   | .interior _ _ :: cs => FaceCorner.interiorCount cs + 1
+  | .flat :: cs => FaceCorner.interiorCount cs
+
+/-- Number of flat (straight) corners in a finite cyclic list of corners. -/
+def FaceCorner.flatCount : List FaceCorner → Nat
+  | [] => 0
+  | .exterior _ _ :: cs => FaceCorner.flatCount cs
+  | .interior _ _ :: cs => FaceCorner.flatCount cs
+  | .flat :: cs => FaceCorner.flatCount cs + 1
+
+/-- Number of arc ends: the corners that are not flat. -/
+def FaceCorner.arcCount (cs : List FaceCorner) : Nat :=
+  FaceCorner.exteriorCount cs + FaceCorner.interiorCount cs
 
 /-- Sum of the actual normalized corner angles around one face. -/
 def FaceCorner.angleSum : List FaceCorner → ℚ
@@ -46,15 +65,59 @@ def FaceCorner.capSum : List FaceCorner → ℚ
   | [] => 0
   | .exterior _ _ :: cs => 1 / 2 + FaceCorner.capSum cs
   | .interior _ _ :: cs => 2 / 3 + FaceCorner.capSum cs
+  | .flat :: cs => 1 + FaceCorner.capSum cs
+
+/-- The curvature weight of a list of corners: the sum of `1 - angle`. A flat corner
+weighs 0, an interior corner at least `1/3`, an exterior corner at least `1/2`, and a corner
+at a cut vertex (angle 0) weighs 1. The curvature of a face is `2` minus its weight. -/
+def FaceCorner.weight : List FaceCorner → ℚ
+  | [] => 0
+  | c :: cs => (1 - FaceCorner.angle c) + FaceCorner.weight cs
+
+theorem FaceCorner.weight_eq (cs : List FaceCorner) :
+    FaceCorner.weight cs = (cs.length : ℚ) - FaceCorner.angleSum cs := by
+  induction cs with
+  | nil => simp [FaceCorner.weight, FaceCorner.angleSum]
+  | cons c cs ih =>
+      simp only [FaceCorner.weight, FaceCorner.angleSum, List.length_cons, ih]
+      push_cast
+      ring
+
+theorem FaceCorner.weight_ge (cs : List FaceCorner) :
+    (FaceCorner.interiorCount cs : ℚ) / 3 + (FaceCorner.exteriorCount cs : ℚ) / 2 ≤
+      FaceCorner.weight cs := by
+  induction cs with
+  | nil => simp [FaceCorner.weight, FaceCorner.interiorCount, FaceCorner.exteriorCount]
+  | cons c cs ih =>
+      cases c with
+      | exterior a h =>
+          simp only [FaceCorner.weight, FaceCorner.angle, FaceCorner.interiorCount,
+            FaceCorner.exteriorCount]
+          push_cast
+          linarith
+      | interior a h =>
+          simp only [FaceCorner.weight, FaceCorner.angle, FaceCorner.interiorCount,
+            FaceCorner.exteriorCount]
+          push_cast
+          linarith
+      | flat =>
+          simp only [FaceCorner.weight, FaceCorner.angle, FaceCorner.interiorCount,
+            FaceCorner.exteriorCount]
+          linarith
 
 theorem FaceCorner.counts_eq_length (cs : List FaceCorner) :
-    FaceCorner.exteriorCount cs + FaceCorner.interiorCount cs = cs.length := by
+    FaceCorner.exteriorCount cs + FaceCorner.interiorCount cs +
+      FaceCorner.flatCount cs = cs.length := by
   induction cs with
   | nil => rfl
   | cons c cs ih =>
       cases c with
-      | exterior a h => simp [FaceCorner.exteriorCount, FaceCorner.interiorCount]; omega
-      | interior a h => simp [FaceCorner.exteriorCount, FaceCorner.interiorCount]; omega
+      | exterior a h =>
+          simp [FaceCorner.exteriorCount, FaceCorner.interiorCount, FaceCorner.flatCount]; omega
+      | interior a h =>
+          simp [FaceCorner.exteriorCount, FaceCorner.interiorCount, FaceCorner.flatCount]; omega
+      | flat =>
+          simp [FaceCorner.exteriorCount, FaceCorner.interiorCount, FaceCorner.flatCount]; omega
 
 theorem FaceCorner.angleSum_le_capSum (cs : List FaceCorner) :
     FaceCorner.angleSum cs ≤ FaceCorner.capSum cs := by
@@ -68,21 +131,28 @@ theorem FaceCorner.angleSum_le_capSum (cs : List FaceCorner) :
       | interior a h =>
           simp only [FaceCorner.angleSum, FaceCorner.angle, FaceCorner.capSum]
           exact add_le_add h ih
+      | flat =>
+          simp only [FaceCorner.angleSum, FaceCorner.angle, FaceCorner.capSum]
+          exact add_le_add le_rfl ih
 
 theorem FaceCorner.capSum_eq_counts (cs : List FaceCorner) :
     FaceCorner.capSum cs = (FaceCorner.exteriorCount cs : ℚ) * (1 / 2 : ℚ) +
-      (FaceCorner.interiorCount cs : ℚ) * (2 / 3 : ℚ) := by
+      (FaceCorner.interiorCount cs : ℚ) * (2 / 3 : ℚ) +
+      (FaceCorner.flatCount cs : ℚ) := by
   induction cs with
   | nil => norm_num [FaceCorner.capSum, FaceCorner.exteriorCount,
-      FaceCorner.interiorCount]
+      FaceCorner.interiorCount, FaceCorner.flatCount]
   | cons c cs ih =>
       cases c with
       | exterior a h =>
           simp [FaceCorner.capSum, FaceCorner.exteriorCount,
-            FaceCorner.interiorCount, ih]; ring
+            FaceCorner.interiorCount, FaceCorner.flatCount, ih]; ring
       | interior a h =>
           simp [FaceCorner.capSum, FaceCorner.exteriorCount,
-            FaceCorner.interiorCount, ih]; ring
+            FaceCorner.interiorCount, FaceCorner.flatCount, ih]; ring
+      | flat =>
+          simp [FaceCorner.capSum, FaceCorner.exteriorCount,
+            FaceCorner.interiorCount, FaceCorner.flatCount, ih]; ring
 /-- Finite local data used in the standard C'(1/6) angle count. Angles are
 measured in units of π. The actual corner angles and their local caps determine
 the face angle sum; the remaining fields record incidence facts supplied by an
@@ -90,20 +160,28 @@ arc-reduced disk diagram. -/
 structure CurvatureFace where
   kind : CurvatureFaceKind
   corners : List FaceCorner
-  internal_sides : kind = .internal → 7 ≤ corners.length
-  internal_exteriorCorners : kind = .internal → FaceCorner.exteriorCount corners = 0
-  external_sides : kind = .external → 4 ≤ corners.length
-  external_small_exteriorCorners : kind = .external → corners.length ≤ 5 →
-    4 ≤ FaceCorner.exteriorCount corners
-  external_large_exteriorCorners : kind = .external → 6 ≤ corners.length →
-    1 ≤ FaceCorner.exteriorCount corners
-  shell_sides : ∀ i, kind = .shell i → corners.length = i + 1
-  shell_exteriorCorners : ∀ i, kind = .shell i → FaceCorner.exteriorCount corners = 2
+  /-- An internal face (no exposed arc) has at least seven arcs. -/
+  internal_sides : kind = .internal → 7 ≤ FaceCorner.arcCount corners
+  /-- A face with two or more exposed arcs carries curvature weight at least two,
+  i.e. has nonpositive curvature. -/
+  external_weight : kind = .external → 2 ≤ FaceCorner.weight corners
+  /-- A shell has one exposed arc and `i` internal arcs. -/
+  shell_sides : ∀ i, kind = .shell i → FaceCorner.arcCount corners = i + 1
+  /-- The two ends of the exposed arc are exterior corners; the face may touch the boundary
+  at further vertices. -/
+  shell_exteriorCorners : ∀ i, kind = .shell i → 2 ≤ FaceCorner.exteriorCount corners
 
+/-- All corners of the face, flat ones included (the number of edge sides). -/
 def CurvatureFace.sides (f : CurvatureFace) : Nat := f.corners.length
+
+/-- The arcs of the face: its corners that are not flat. -/
+def CurvatureFace.arcs (f : CurvatureFace) : Nat := FaceCorner.arcCount f.corners
 
 def CurvatureFace.exteriorCorners (f : CurvatureFace) : Nat :=
   FaceCorner.exteriorCount f.corners
+
+def CurvatureFace.flatCorners (f : CurvatureFace) : Nat :=
+  FaceCorner.flatCount f.corners
 
 def CurvatureFace.angleSum (f : CurvatureFace) : ℚ :=
   FaceCorner.angleSum f.corners
@@ -112,25 +190,27 @@ theorem CurvatureFace.exteriorCorners_le_sides (f : CurvatureFace) :
     f.exteriorCorners ≤ f.sides := by
   change FaceCorner.exteriorCount f.corners ≤ f.corners.length
   rw [← FaceCorner.counts_eq_length f.corners]
-  exact Nat.le_add_right _ _
+  omega
+
+theorem CurvatureFace.sides_eq_arcs_add_flat (f : CurvatureFace) :
+    f.sides = f.arcs + f.flatCorners := by
+  have h := FaceCorner.counts_eq_length f.corners
+  change f.corners.length = FaceCorner.arcCount f.corners + FaceCorner.flatCount f.corners
+  unfold FaceCorner.arcCount
+  omega
 
 theorem CurvatureFace.angleCap (f : CurvatureFace) :
     f.angleSum ≤ (f.exteriorCorners : ℚ) * (1 / 2 : ℚ) +
-      ((f.sides - f.exteriorCorners : Nat) : ℚ) * (2 / 3 : ℚ) := by
-  have hcounts := FaceCorner.counts_eq_length f.corners
-  have hsub : f.corners.length - FaceCorner.exteriorCount f.corners =
-      FaceCorner.interiorCount f.corners := by omega
+      (FaceCorner.interiorCount f.corners : ℚ) * (2 / 3 : ℚ) +
+      (f.flatCorners : ℚ) := by
   change FaceCorner.angleSum f.corners ≤
     (FaceCorner.exteriorCount f.corners : ℚ) * (1 / 2 : ℚ) +
-      (((f.corners.length - FaceCorner.exteriorCount f.corners : Nat) : ℚ)) *
-        (2 / 3 : ℚ)
+      (FaceCorner.interiorCount f.corners : ℚ) * (2 / 3 : ℚ) +
+        (FaceCorner.flatCount f.corners : ℚ)
   calc
     FaceCorner.angleSum f.corners ≤ FaceCorner.capSum f.corners :=
       FaceCorner.angleSum_le_capSum f.corners
-    _ = (FaceCorner.exteriorCount f.corners : ℚ) * (1 / 2 : ℚ) +
-        (FaceCorner.interiorCount f.corners : ℚ) * (2 / 3 : ℚ) :=
-      FaceCorner.capSum_eq_counts f.corners
-    _ = _ := by rw [hsub]
+    _ = _ := FaceCorner.capSum_eq_counts f.corners
 
 /-- Combinatorial curvature of one face, in units of π. -/
 def CurvatureFace.curvature (f : CurvatureFace) : ℚ :=
@@ -231,62 +311,56 @@ def CurvatureFace.IsSmallShell (f : CurvatureFace) : Prop :=
   ∃ i, f.kind = .shell i ∧ i ≤ 3
 
 theorem CurvatureFace.curvature_le_local_bound (f : CurvatureFace) :
-    f.curvature ≤ 2 - (f.sides : ℚ) / 3 -
-      (f.exteriorCorners : ℚ) / 6 := by
-  have hsub : ((f.sides - f.exteriorCorners : Nat) : ℚ) =
-      (f.sides : ℚ) - (f.exteriorCorners : ℚ) := by
-    exact_mod_cast Nat.cast_sub f.exteriorCorners_le_sides
-  have hcap : f.angleSum ≤
-      (f.exteriorCorners : ℚ) * (1 / 2 : ℚ) +
-        ((f.sides : ℚ) - (f.exteriorCorners : ℚ)) * (2 / 3 : ℚ) := by
-    simpa [hsub] using f.angleCap
+    f.curvature ≤ 2 - (f.arcs : ℚ) / 3 - (f.exteriorCorners : ℚ) / 6 := by
+  have hcounts := FaceCorner.counts_eq_length f.corners
+  have hcountsQ : (FaceCorner.exteriorCount f.corners : ℚ) +
+      (FaceCorner.interiorCount f.corners : ℚ) + (FaceCorner.flatCount f.corners : ℚ) =
+        (f.corners.length : ℚ) := by exact_mod_cast hcounts
+  have hcap := f.angleCap
+  have harcs : (f.arcs : ℚ) = (FaceCorner.exteriorCount f.corners : ℚ) +
+      (FaceCorner.interiorCount f.corners : ℚ) := by
+    unfold CurvatureFace.arcs FaceCorner.arcCount
+    push_cast
+    ring
+  have hext : (f.exteriorCorners : ℚ) = (FaceCorner.exteriorCount f.corners : ℚ) := rfl
+  have hflat : (f.flatCorners : ℚ) = (FaceCorner.flatCount f.corners : ℚ) := rfl
+  have hsides : (f.sides : ℚ) = (f.corners.length : ℚ) := rfl
   dsimp [CurvatureFace.curvature]
-  nlinarith [hcap]
+  rw [harcs, hext, hsides]
+  rw [hext, hflat] at hcap
+  linarith
+
+theorem CurvatureFace.curvature_eq_two_sub_weight (f : CurvatureFace) :
+    f.curvature = 2 - FaceCorner.weight f.corners := by
+  have h := FaceCorner.weight_eq f.corners
+  dsimp [CurvatureFace.curvature, CurvatureFace.angleSum, CurvatureFace.sides]
+  linarith
 
 theorem CurvatureFace.curvature_nonpos_of_not_smallShell (f : CurvatureFace)
     (hsmall : ¬ f.IsSmallShell) : f.curvature ≤ 0 := by
+  have hbound := f.curvature_le_local_bound
   cases hk : f.kind with
   | internal =>
-      have hsides := f.internal_sides hk
-      have hcorners := f.internal_exteriorCorners hk
-      have hbound := f.curvature_le_local_bound
-      simp only [CurvatureFace.sides, CurvatureFace.exteriorCorners] at hbound
-      rw [hcorners] at hbound
-      have hsidesQ : (7 : ℚ) ≤ (f.corners.length : ℚ) := by exact_mod_cast hsides
+      have hsides : 7 ≤ f.arcs := f.internal_sides hk
+      have hsidesQ : (7 : ℚ) ≤ (f.arcs : ℚ) := by exact_mod_cast hsides
+      have hext : (0 : ℚ) ≤ (f.exteriorCorners : ℚ) := by positivity
       nlinarith
   | external =>
-      have hsides := f.external_sides hk
-      have hbound := f.curvature_le_local_bound
-      simp only [CurvatureFace.sides, CurvatureFace.exteriorCorners] at hbound
-      by_cases hsmallSides : f.sides ≤ 5
-      · have hc := f.external_small_exteriorCorners hk hsmallSides
-        have hsidesQ : (4 : ℚ) ≤ (f.corners.length : ℚ) := by exact_mod_cast hsides
-        have hcQ : (4 : ℚ) ≤ (FaceCorner.exteriorCount f.corners : ℚ) := by
-          exact_mod_cast hc
-        nlinarith
-      · have hsidesLarge : 6 ≤ f.sides :=
-          Nat.succ_le_of_lt (not_le.mp hsmallSides)
-        have hc := f.external_large_exteriorCorners hk hsidesLarge
-        have hsidesQ : (6 : ℚ) ≤ (f.corners.length : ℚ) := by
-          exact_mod_cast hsidesLarge
-        have hcQ : (1 : ℚ) ≤ (FaceCorner.exteriorCount f.corners : ℚ) := by
-          exact_mod_cast hc
-        nlinarith
+      have hweight := f.external_weight hk
+      rw [f.curvature_eq_two_sub_weight]
+      linarith
   | shell i =>
       have hlarge : 4 ≤ i := by
         by_contra h
         apply hsmall
         have hiLt : i < 4 := not_le.mp h
         exact ⟨i, hk, Nat.le_of_lt_succ (by simpa using hiLt)⟩
-      have hsides := f.shell_sides i hk
-      have hcorners := f.shell_exteriorCorners i hk
-      have hbound := f.curvature_le_local_bound
-      simp only [CurvatureFace.sides, CurvatureFace.exteriorCorners] at hbound
-      have hsides' : f.corners.length = i + 1 := hsides
-      have hcorners' : FaceCorner.exteriorCount f.corners = 2 := hcorners
-      rw [hsides', hcorners'] at hbound
+      have hsides : f.arcs = i + 1 := f.shell_sides i hk
+      have hcorners : 2 ≤ f.exteriorCorners := f.shell_exteriorCorners i hk
       have hiQ : (4 : ℚ) ≤ (i : ℚ) := by exact_mod_cast hlarge
-      norm_num [Nat.cast_add] at hbound
+      have hcQ : (2 : ℚ) ≤ (f.exteriorCorners : ℚ) := by exact_mod_cast hcorners
+      rw [hsides] at hbound
+      push_cast at hbound
       nlinarith [hbound]
 
 /-- If all faces outside the designated shell cases have nonpositive
