@@ -930,4 +930,26 @@ theorem MinimalAreaRelatorBoundarySeed.false_of_mirror_null_between_sublist
 
 end Seed
 
+/-- **The full no-mirror condition.** No two relator sides that share a folded edge read as mirror
+images from that edge. It is proved for directly matched sides (`not_mirror_of_sidesCancelled`); the
+remaining case is sides that share an edge only through stem letters of other balloons ("hairs"). Face
+classification takes this proposition as a hypothesis, and the hair case proves it. -/
+def MinimalAreaRelatorBoundarySeed.NoMirrorSharedEdges
+    {α : Type*} [Fintype α] [DecidableEq α]
+    {P : SymmetrizedPresentation α} {w : FreeGroup α}
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) : Prop :=
+  ∀ sideA sideB : seed.RelatorSideOccurrence, seed.PairFoldFaceSidesShareEdge sideA sideB →
+    rotFrom (seed.sideRel sideA.fst) sideA.snd ≠ mirrorFrom (seed.sideRel sideB.fst) sideB.snd
+
+/-- If every pair of sides sharing a folded edge is directly matched by a cancellation pair, the
+no-mirror condition holds. -/
+theorem MinimalAreaRelatorBoundarySeed.noMirrorSharedEdges_of_direct
+    {α : Type*} [Fintype α] [DecidableEq α]
+    {P : SymmetrizedPresentation α} {w : FreeGroup α}
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w)
+    (h : ∀ sideA sideB : seed.RelatorSideOccurrence,
+      seed.PairFoldFaceSidesShareEdge sideA sideB → seed.SidesCancelled sideA sideB) :
+    seed.NoMirrorSharedEdges :=
+  fun sideA sideB hshare => seed.not_mirror_of_sidesCancelled (h sideA sideB hshare)
+
 end GreendlingerDehn
