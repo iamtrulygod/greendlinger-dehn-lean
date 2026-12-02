@@ -76,6 +76,13 @@ This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0,
 * **New files**: `PairFoldEuler.lean` (Euler inequality `E + 1 <= V + F` for the pair-fold complex), `Dipole.lean` (dipole cancellation),
   `PairFoldProfile.lean` (vertex link profiles, dart count, corner-to-face map, assembly of `LinkCornerMapData` from a face classification),
   `PairFoldPieces.lean` (a directly matched pair of relator sides cannot be mirror images, so the shared arc is a `C'(1/6)` piece).
+* **Mirror pairs and faces**: `PairFoldHairs.lean` proves that for every minimum-area seed no two relator sides sharing a folded edge
+  read as mirror images, also when they share the edge only through stem letters of other balloons (`noMirrorSharedEdges`).
+  `PairFoldClassify.lean` classifies the faces of the pair-fold complex and builds `PairFoldFaceKindData` and the internal piece data,
+  assuming only `CPrimeSix` and at least two balloons. Vertex profiles now carry per-corner angles, which removes a planarity hypothesis,
+  and a shell needs two exterior corners only for `i >= 4`.
+* **In progress**: `PairFoldShell.lean`, the shell data. So far: the surviving boundary letters form a closed walk in the finite
+  pair-fold graph, labelled by the reduced boundary word. See `notes/NOTES_SHELL.md`.
 
-Still open: classifying faces to produce `PairFoldFaceKindData`, the shared-edge case through stem letters of other balloons, shell data,
-and infinite relator sets. See `FINISH_PLAN.md` and `notes/`. This is still a research prototype: `CurvatureShellProfileProperty` is not proved.
+Still open: the rest of the shell data, infinite relator sets, and the final assembly of `CurvatureShellProfileProperty`.
+See `FINISH_PLAN.md` and `notes/`. This is still a research prototype: `CurvatureShellProfileProperty` is not proved.

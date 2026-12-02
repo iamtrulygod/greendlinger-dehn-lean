@@ -36,3 +36,4 @@ import SmallCancellation.PairFoldProfile
 import SmallCancellation.PairFoldPieces
 import SmallCancellation.PairFoldHairs
 import SmallCancellation.PairFoldClassify
+import SmallCancellation.PairFoldShell
