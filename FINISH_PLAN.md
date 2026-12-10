@@ -1,8 +1,7 @@
-# Plan to finish Greendlinger's lemma in this repository (updated 29 Nov 2026)
+# Plan to finish Greendlinger's lemma in this repository (updated 9 Dec 2026: DONE)
 
-**This folder (`greendlinger-dehn-lean-work`) is the canonical development copy.** `greendlinger-dehn-lean` is the
-untouched clone plus the two port fixes and the Euler file. Build with `compile_sc.py`-style plain `lean -o`
-(scratchpad `compile_work.py`; no lake). Everything compiles on Lean 4.37.0-rc1 + the Mathlib of `C:\pvsnp\complexity`.
+**This repository (branch `finish-greendlinger`) is the canonical copy** (the older `-work` copy is superseded). Everything compiles on
+Lean 4.37.0-rc1, one file at a time with `lean -o`.
 
 ## Done (all with standard axioms only)
 
@@ -50,3 +49,13 @@ E. **Shell data.** The exposed arc of a shell is a contiguous run of surviving b
 F. **Infinite relator sets** (Proposition 105 of the docx: one relator per accepted pair): apply the finite theorem to finite sub-presentations.
 
 Estimate: C 1-2k lines (agent running), E 0.5-1.5k, F small.
+
+## Finished, 9 December 2026
+
+C (face classification), D' (mirror pairs), E (shell data) and the final assembly are done; see the README section "Changes in
+this fork" and `AxiomCheck.lean`. The face classification now assumes `CPrimeSixElem` (pieces in the sense of Lyndon and Schupp,
+`ElemPiece.lean`), so relators may be proper powers. Main results: `greendlinger_two_parts`, `greendlinger_two_parts_frac`,
+`cyclicGreendlinger_of_cPrimeSix`, `cyclicDehnWordProblem_correct_of_cPrimeSix`. The final assembly does not go through
+`CurvatureShellProfileProperty`: it uses the pair-fold `LinkCornerMapData` directly and treats area one separately.
+Item F (infinite relator sets) is not done here: a word that is 1 in a group with infinitely many relators is a product of
+conjugates of finitely many of them, so the finite theorem applies to that finite sub-presentation.

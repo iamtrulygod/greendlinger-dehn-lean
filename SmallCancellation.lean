@@ -37,3 +37,7 @@ import SmallCancellation.PairFoldPieces
 import SmallCancellation.PairFoldHairs
 import SmallCancellation.PairFoldClassify
 import SmallCancellation.PairFoldShell
+import SmallCancellation.ElemPiece
+import SmallCancellation.PairFoldShellData
+import SmallCancellation.GreendlingerParts
+import SmallCancellation.Greendlinger

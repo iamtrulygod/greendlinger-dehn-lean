@@ -64,7 +64,7 @@ The cancellation-trace layer proves composition and left/right context transport
 
 The remaining bridge must extend the indexed side-to-dart map to a valid planar cell map with cyclic orders and vertex links, then derive its Euler and aggregate incidence accounting, external-face bounds, reducedness-to-piece facts, and shell profile. It must handle cut vertices and semi-exterior vertices, or prove a valid reduction to the disk case. The new `boundaryOccurrenceDartPairReducedWalk` carries the reduced target boundary on the exact graph used by the global pair-fold incidence ledger, with a checked graph-equality theorem. Every balloon relator has a closed labeled walk in the sequentially folded 1-skeleton. Neither quotient has a proved planar rotation system, and the composed theorem still consumes the complete curvature-and-shell profile as explicit data. The project is not yet Palomar-ready; no intake or registration has been made.
 
-## Changes in this fork (iamtrulygod, November 2026)
+## Changes in this fork (iamtrulygod, November–December 2026)
 
 This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0, see `LICENSE`). Changes relative to upstream commit `91aba4f`:
 
@@ -81,8 +81,25 @@ This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0,
   `PairFoldClassify.lean` classifies the faces of the pair-fold complex and builds `PairFoldFaceKindData` and the internal piece data,
   assuming only `CPrimeSix` and at least two balloons. Vertex profiles now carry per-corner angles, which removes a planarity hypothesis,
   and a shell needs two exterior corners only for `i >= 4`.
-* **In progress**: `PairFoldShell.lean`, the shell data. So far: the surviving boundary letters form a closed walk in the finite
-  pair-fold graph, labelled by the reduced boundary word. See `notes/NOTES_SHELL.md`.
+* **Shell data** (`PairFoldShell.lean`, `PairFoldShellData.lean`): the surviving boundary letters form a closed walk in the finite
+  pair-fold graph; distinct relator sides have distinct forward darts; the exposed arc of a shell face is a cyclic subword
+  `(rotFrom w k).take L` of the boundary word with `0 < L <= |w|`, and a rotation of the face's relator is that subword followed by the
+  shell's internal arcs, each a piece (`shell_exterior`). Exposed arcs of different faces sit at disjoint places (`face_eq_of_cdart`).
+* **Pieces in the sense of Lyndon and Schupp** (`ElemPiece.lean`): `IsPiece` also counts two equal cyclic shifts of one relator with
+  different indices, so `CPrimeSix` fails for every proper-power relator `u^n`. `IsElemPiece` (a common prefix of two *different*
+  relators), `CPrimeSixElem` and `CPrimeFrac c n` (`C'(c/n)`) are the classical notions. `CPrimeSix` implies `CPrimeSixElem`, and the
+  face classification now assumes only `CPrimeSixElem`, since every piece the diagram produces is of that kind.
+* **The final theorems** (`GreendlingerParts.lean`, `Greendlinger.lean`), with no hypothesis beyond small cancellation:
+  * `greendlinger_two_parts`: for `C'(1/6)` (Lyndon–Schupp pieces), a nontrivial cyclically reduced word that is 1 in the group is a
+    relator, or a rotation of it is `s₁ ++ m₁ ++ s₂ ++ m₂` where each `sⱼ` is a relator with at most three pieces removed
+    (Lyndon and Schupp, Theorem V.4.5). The curvature count gives two different small shells once the area is at least two.
+  * `greendlinger_two_parts_frac`: the same for `C'(c/n)` with `6c <= n`, each `sⱼ` longer than `(1 - 3c/n)` of its relator.
+  * `cyclicallyReducedGreendlinger_of_cPrimeSixElem`, `cyclicGreendlinger_of_cPrimeSix`: the repository's Greendlinger properties.
+  * `cyclicDehnWordProblem_correct_of_cPrimeSix` (and `..._of_cPrimeSixElem`): the cyclic Dehn algorithm returns `true` exactly on
+    the words that are 1 in the group. This replaces the conditional
+    `cyclicDehnWordProblem_correct_of_CPrimeSix_and_curvatureShellProfiles`; `CurvatureShellProfileProperty` is no longer needed.
 
-Still open: the rest of the shell data, infinite relator sets, and the final assembly of `CurvatureShellProfileProperty`.
-See `FINISH_PLAN.md` and `notes/`. This is still a research prototype: `CurvatureShellProfileProperty` is not proved.
+All of these use only `propext`, `Classical.choice` and `Quot.sound` (`AxiomCheck.lean`). Not done: infinite relator sets (use the
+finite theorem on the finitely many relators a given product of conjugates uses), and the toolchain pins: this fork is built against
+Lean 4.37.0-rc1 and a December 2026 Mathlib one file at a time with `lean -o` against that Mathlib; `lean-toolchain` and `lakefile.toml` still name
+upstream's pins. The status list above describes upstream's state and is kept as it was.

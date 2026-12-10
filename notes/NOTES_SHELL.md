@@ -1,6 +1,6 @@
 # NOTES_SHELL (plan item E: shell data, and the final assembly)
 
-Status: IN PROGRESS (this file is updated at checkpoints; see the end for the latest state).
+Status: DONE (9 December 2026): `PairFoldShellData.lean` (`shell_exterior`), final theorems in `Greendlinger.lean`.
 
 ## Design (decided after reading the code)
 

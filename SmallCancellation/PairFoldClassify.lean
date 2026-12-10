@@ -2,6 +2,7 @@ import SmallCancellation.PairFoldProfile
 import SmallCancellation.PairFoldPieces
 import SmallCancellation.PairFoldHairs
 import SmallCancellation.Shell
+import SmallCancellation.ElemPiece
 import Mathlib.Data.Finset.Sort
 
 /-!
@@ -630,10 +631,27 @@ theorem MinimalAreaRelatorBoundarySeed.rot_take_eq_mirror_take
     rw [hl', inverseLetter_inverseLetter]
     exact getElem_idx_congr' _ (by rw [Nat.add_comm]) _ _
 
-/-- **An internal arc is a piece.** A run of `len` consecutive sides of the face `f`, starting at
-`a`, all of whose interior corners are flat and whose first side has a partner, reads as a
-piece (it is a common prefix of two distinct relator rotations). -/
-theorem MinimalAreaRelatorBoundarySeed.arc_isPiece
+/-- The common prefix of a rotation and of a mirror reading that differ is a piece in the sense of
+Lyndon and Schupp (a common prefix of two different relators). -/
+theorem isElemPiece_of_common_prefix_of_not_mirror (P : SymmetrizedPresentation α)
+    {rA rB : FreeGroup α} (hA : rA ∈ P.relators) (hB : rB ∈ P.relators) (a b : Nat)
+    (hne : rotFrom rA.toWord a ≠ mirrorFrom rB.toWord b)
+    {u tA tB : Word α} (hu : u ≠ [])
+    (hprefA : rotFrom rA.toWord a = u ++ tA)
+    (hprefB : mirrorFrom rB.toWord b = u ++ tB) :
+    IsElemPiece P.relators u := by
+  obtain ⟨r, hr, hrw⟩ := exists_relator_rotFrom P hA a
+  obtain ⟨s, hs, hsw⟩ := exists_relator_mirrorFrom P hB b
+  refine ⟨hu, r, hr, s, hs, ?_, tA, tB, hrw.trans hprefA, hsw.trans hprefB⟩
+  intro hrs
+  apply hne
+  rw [← hrw, ← hsw, hrs]
+
+/-- **An internal arc is a piece in the sense of Lyndon and Schupp.** A run of `len` consecutive
+sides of the face `f`, starting at `a`, all of whose interior corners are flat and whose first side
+has a partner, reads as a common prefix of two different relators (a rotation of the relator of
+`f` and a backward reading of the relator of the partner face). -/
+theorem MinimalAreaRelatorBoundarySeed.arc_isElemPiece
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hno : seed.NoMirrorSharedEdges)
     (f : Fin seed.boundary.reducedBalloons.length) (a len : Nat)
@@ -641,7 +659,7 @@ theorem MinimalAreaRelatorBoundarySeed.arc_isPiece
     (hint : seed.pairFoldFaceSidePartner? (seed.sideAt f a) ≠ none)
     (hflat : ∀ t, 0 < t → t < len →
       seed.pairFoldDartCount hne (seed.sideVertex hne (seed.sideAt f (a + t))) = 2) :
-    IsPiece P.relators ((rotFrom (seed.sideRel f) a).take len) := by
+    IsElemPiece P.relators ((rotFrom (seed.sideRel f) a).take len) := by
   have hnf := seed.sideRel_length_pos f
   obtain ⟨t, ht⟩ : ∃ t, seed.pairFoldFaceSidePartner? (seed.sideAt f a) = some t :=
     Option.ne_none_iff_exists'.mp hint
@@ -688,7 +706,7 @@ theorem MinimalAreaRelatorBoundarySeed.arc_isPiece
     have := congrArg List.length h
     simp only [List.length_take, hurot, List.length_nil] at this
     omega
-  exact isPiece_of_common_prefix_of_not_mirror P
+  exact isElemPiece_of_common_prefix_of_not_mirror P
     (seed.boundary.reducedBalloons.get f).label.relator_mem
     (seed.boundary.reducedBalloons.get g).label.relator_mem a bf.val hmir' hu
     (u := (rotFrom (seed.sideRel f) a).take len)
@@ -696,6 +714,20 @@ theorem MinimalAreaRelatorBoundarySeed.arc_isPiece
     (tB := (mirrorFrom (seed.sideRel g) bf.val).drop len)
     (List.take_append_drop len _).symm
     (by rw [hpre]; exact (List.take_append_drop len _).symm)
+
+/-- **An internal arc is a piece.** A run of `len` consecutive sides of the face `f`, starting at
+`a`, all of whose interior corners are flat and whose first side has a partner, reads as a
+piece (it is a common prefix of two distinct relator rotations). -/
+theorem MinimalAreaRelatorBoundarySeed.arc_isPiece
+    (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
+    (hno : seed.NoMirrorSharedEdges)
+    (f : Fin seed.boundary.reducedBalloons.length) (a len : Nat)
+    (ha : a < (seed.sideRel f).length) (hlen : 0 < len) (hlf : len ≤ (seed.sideRel f).length)
+    (hint : seed.pairFoldFaceSidePartner? (seed.sideAt f a) ≠ none)
+    (hflat : ∀ t, 0 < t → t < len →
+      seed.pairFoldDartCount hne (seed.sideVertex hne (seed.sideAt f (a + t))) = 2) :
+    IsPiece P.relators ((rotFrom (seed.sideRel f) a).take len) :=
+  (seed.arc_isElemPiece hne hno f a len ha hlen hlf hint hflat).isPiece
 
 end ArcPiece
 
@@ -904,7 +936,7 @@ structure MinimalAreaRelatorBoundarySeed.InternalArcData
   arcs : List (Word α)
   length_eq : arcs.length = FaceCorner.arcCount (seed.pairFoldFaceCornerList hne hcyc f)
   perimeter_eq : (seed.sideRel f).length = (arcs.map List.length).sum
-  pieces : ∀ u ∈ arcs, IsPiece P.relators u
+  pieces : ∀ u ∈ arcs, IsElemPiece P.relators u
   cyclicPieces : ∀ u ∈ arcs, ∃ arcPre arcSuf tail,
     seed.sideRel f = arcPre ++ arcSuf ∧ arcSuf ++ arcPre = u ++ tail
 
@@ -912,14 +944,14 @@ structure MinimalAreaRelatorBoundarySeed.InternalArcData
 theorem MinimalAreaRelatorBoundarySeed.false_of_allFlat_internal
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
+    (hc : CPrimeSixElem P.relators) (hno : seed.NoMirrorSharedEdges)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hint : ∀ j : Fin (seed.sideRel f).length, seed.pairFoldFaceSidePartner? ⟨f, j⟩ ≠ none)
     (hflat : ∀ j : Fin (seed.sideRel f).length, (seed.sideDatum hne hcyc ⟨f, j⟩).isFlat = true) :
     False := by
   have hn := seed.sideRel_length_pos f
   have e0 : seed.sideAt f 0 = ⟨f, ⟨0, hn⟩⟩ := seed.sideAt_of_lt f ⟨0, hn⟩
-  have hpiece := seed.arc_isPiece hne hno f 0 (seed.sideRel f).length hn hn le_rfl
+  have hpiece := seed.arc_isElemPiece hne hno f 0 (seed.sideRel f).length hn hn le_rfl
     (by rw [e0]; exact hint _)
     (fun t ht1 ht2 => by
       have h1 := (seed.sideDatum_isFlat_iff hne hcyc ⟨f, ⟨t, ht2⟩⟩).mp (hflat ⟨t, ht2⟩)
@@ -931,7 +963,7 @@ theorem MinimalAreaRelatorBoundarySeed.false_of_allFlat_internal
   have hu : (rotFrom (seed.sideRel f) 0).take (seed.sideRel f).length = seed.sideRel f := by
     simp [rotFrom]
   rw [hu] at hpiece
-  have h6 := cPrimeSix_piece_lt_perimeter hc hpiece
+  have h6 := cPrimeSixElem_piece_lt_perimeter hc hpiece
     (perimeter := (seed.sideRel f).length)
     ⟨(seed.boundary.reducedBalloons.get f).label.relator,
       (seed.boundary.reducedBalloons.get f).label.relator_mem, [],
@@ -972,7 +1004,7 @@ noncomputable def MinimalAreaRelatorBoundarySeed.internalArcData
     obtain ⟨ag, hag, rfl⟩ := List.mem_map.mp hu
     obtain ⟨h1, h2, h3, h4⟩ := hspec ag hag
     have ha := seed.nonflatSet_lt hne hcyc f h1
-    apply seed.arc_isPiece hne hno f ag.1 ag.2 ha h2 h3
+    apply seed.arc_isElemPiece hne hno f ag.1 ag.2 ha h2 h3
     · have e : seed.sideAt f ag.1 = ⟨f, ⟨ag.1, ha⟩⟩ := seed.sideAt_of_lt f ⟨ag.1, ha⟩
       rw [e]
       exact hint _
@@ -999,7 +1031,7 @@ theorem MinimalAreaRelatorBoundarySeed.InternalArcData.seven_le
     {seed : MinimalAreaRelatorBoundarySeed P.relators w} {hne : w ≠ 1}
     {hcyc : FreeGroup.IsCyclicallyReduced w.toWord}
     {f : Fin seed.boundary.reducedBalloons.length}
-    (d : seed.InternalArcData hne hcyc f) (hc : CPrimeSix P.relators) :
+    (d : seed.InternalArcData hne hcyc f) (hc : CPrimeSixElem P.relators) :
     7 ≤ FaceCorner.arcCount (seed.pairFoldFaceCornerList hne hcyc f) := by
   have hprefix : ∀ u ∈ d.arcs, ∃ r ∈ P.relators, ∃ tail,
       r.toWord = u ++ tail ∧ r.toWord.length = (seed.sideRel f).length := by
@@ -1013,7 +1045,7 @@ theorem MinimalAreaRelatorBoundarySeed.InternalArcData.seven_le
     simp only [List.length_append] at this ⊢
     rw [show (seed.sideRel f).length = arcPre.length + arcSuf.length from this]
     omega
-  have h7 := cPrimeSix_fullBoundary_has_seven_arcs hc d.perimeter_eq
+  have h7 := cPrimeSixElem_fullBoundary_has_seven_arcs hc d.perimeter_eq
     (seed.sideRel_length_pos f) d.pieces hprefix
   rw [← d.length_eq]
   exact h7
@@ -1023,7 +1055,7 @@ excluded by `C'(1/6)`). -/
 theorem MinimalAreaRelatorBoundarySeed.exists_internalArcData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
+    (hc : CPrimeSixElem P.relators) (hno : seed.NoMirrorSharedEdges)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hint : ∀ j : Fin (seed.sideRel f).length, seed.pairFoldFaceSidePartner? ⟨f, j⟩ ≠ none) :
     Nonempty (seed.InternalArcData hne hcyc f) := by
@@ -1037,7 +1069,7 @@ theorem MinimalAreaRelatorBoundarySeed.exists_internalArcData
 theorem MinimalAreaRelatorBoundarySeed.seven_le_arcCount_of_internal
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators) (hno : seed.NoMirrorSharedEdges)
+    (hc : CPrimeSixElem P.relators) (hno : seed.NoMirrorSharedEdges)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hint : ∀ j : Fin (seed.sideRel f).length, seed.pairFoldFaceSidePartner? ⟨f, j⟩ ≠ none) :
     7 ≤ FaceCorner.arcCount (seed.pairFoldFaceCornerList hne hcyc f) := by
@@ -1608,7 +1640,7 @@ theorem MinimalAreaRelatorBoundarySeed.two_le_exteriorCount_of_shell
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldFaceKindData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators)
+    (hc : CPrimeSixElem P.relators)
     (h2 : 2 ≤ seed.boundary.reducedBalloons.length) :
     seed.PairFoldFaceKindData hne hcyc where
   kind := seed.faceKind hne hcyc
@@ -1636,7 +1668,7 @@ noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldFaceKindData
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalFacePieceData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators)
+    (hc : CPrimeSixElem P.relators)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hint : ∀ j : Fin (seed.sideRel f).length, seed.pairFoldFaceSidePartner? ⟨f, j⟩ ≠ none)
     (face : CurvatureFace) (hface : face.corners = seed.pairFoldFaceCornerList hne hcyc f) :
@@ -1652,7 +1684,7 @@ noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalFacePieceData
       exact d.length_eq.symm
     perimeter_eq := d.perimeter_eq
     perimeter_pos := seed.sideRel_length_pos f
-    pieces := d.pieces
+    pieces := fun u hu => (d.pieces u hu).isPiece
     cyclicPieces := d.cyclicPieces }
 
 /-- The internal-face piece data of the assembled link-corner map, ready for
@@ -1660,7 +1692,7 @@ noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalFacePieceData
 noncomputable def MinimalAreaRelatorBoundarySeed.pairFoldInternalData
     (seed : MinimalAreaRelatorBoundarySeed P.relators w) (hne : w ≠ 1)
     (hcyc : FreeGroup.IsCyclicallyReduced w.toWord)
-    (hc : CPrimeSix P.relators)
+    (hc : CPrimeSixElem P.relators)
     (h2 : 2 ≤ seed.boundary.reducedBalloons.length)
     (f : Fin seed.boundary.reducedBalloons.length)
     (hf : ((seed.pairFoldLinkCornerMapData hne hcyc
