@@ -66,7 +66,7 @@ The remaining bridge must extend the indexed side-to-dart map to a valid planar 
 
 ## Changes in this fork (iamtrulygod, November–December 2026)
 
-This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0, see `LICENSE`). Changes relative to upstream commit `91aba4f`:
+This fork continues Arthur Freitas Ramos's `greendlinger-dehn-lean` (Apache-2.0: the licence text is in `LICENSE`, the original copyright notice in `NOTICE`). Changes relative to upstream commit `91aba4f`:
 
 * **Port** to Lean 4.37.0-rc1 and a November 2026 Mathlib (two API fixes in `Certificates.lean` and `PairingComponents.lean`).
 * **Bug fix in `ShellRedexData`** (`Shell.lean`): the shell lemma forced a rotation of the boundary word to equal the relator word,
